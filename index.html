@@ -1,0 +1,3262 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>膝伸展計數器 · 動作分析工具</title>
+<style>
+:root{
+  --paper:#f4f7f8; --panel:#ffffff; --panel2:#eef3f5; --ink:#0e1f26; --mute:#5c727c; --line:#d3dfe4;
+  --accent:#0e7490; --accent-ink:#ffffff; --accent-soft:#d7edf3;
+  --warm:#c2410c; --warm-soft:#fbe6dc; --ok:#15803d; --ok-soft:#dcf3e3; --stage:#0a1418;
+  --r:14px; --shadow:0 1px 2px rgba(14,31,38,.05),0 8px 24px -18px rgba(14,31,38,.5);
+}
+@media (prefers-color-scheme: dark){
+  :root{ --paper:#0c1519; --panel:#121e24; --panel2:#182830; --ink:#e6f0f3; --mute:#93a9b3; --line:#263b45;
+    --accent:#45b8d4; --accent-ink:#04212a; --accent-soft:#123641; --warm:#f08a4b; --warm-soft:#3a2317; --ok:#6ad48a; --ok-soft:#12301d; --stage:#050b0e;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -18px rgba(0,0,0,.9); }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  line-height:1.6;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{max-width:1120px;margin:0 auto;padding:16px 16px 72px}
+h1{font-size:1.3rem;margin:0;font-weight:800;letter-spacing:-.01em}
+h2{font-size:.98rem;margin:22px 0 10px;font-weight:700;letter-spacing:.01em}
+h3{font-size:.9rem;margin:20px 0 6px;font-weight:700}
+p{margin:0 0 8px}
+.sub{margin:4px 0 0;color:var(--mute);font-size:.84rem}
+.topline{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;
+  font-size:.74rem;font-weight:700;color:var(--mute);background:var(--panel);white-space:nowrap}
+.badge.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.badge.warn{background:var(--warm-soft);color:var(--warm);border-color:transparent}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.workspace{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px;align-items:start;margin-top:14px}
+@media (max-width:880px){ .workspace{grid-template-columns:1fr} }
+.stagewrap{overflow:hidden;border-radius:var(--r);border:1px solid var(--line);background:var(--stage)}
+.stage{position:relative;width:100%;margin:0 auto;background:var(--stage);overflow:hidden;aspect-ratio:16/9;max-height:62vh}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.stage .guide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;
+  color:#7d949d;font-size:.85rem;text-align:center;padding:20px}
+.stage .guide svg{opacity:.5}
+.banner{position:absolute;left:0;right:0;bottom:0;padding:9px 14px;font-size:.88rem;color:#fff;background:rgba(8,18,22,.86);
+  backdrop-filter:blur(4px)}
+.banner.warn{background:rgba(160,60,8,.94)}
+.banner:empty{display:none}
+.fps{position:absolute;top:8px;right:10px;font-size:.72rem;color:#c2d6de;font-variant-numeric:tabular-nums;background:rgba(0,0,0,.35);padding:1px 7px;border-radius:999px}
+.rec{position:absolute;top:8px;left:10px;font-size:.74rem;font-weight:700;color:#fff;background:#c92a2a;padding:2px 8px;border-radius:999px;display:none}
+
+/* ── 讀數卡 ── */
+.readout{padding:14px 16px 16px}
+.gauge{width:100%;max-width:340px;margin:0 auto;display:block;overflow:visible}
+.gauge text{font-family:inherit}
+.readrow{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:6px}
+.anglebig{font-size:clamp(48px,13vw,72px);line-height:.9;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.anglebig small{font-size:.32em;font-weight:600;color:var(--mute);margin-left:2px}
+.repsbox{text-align:right}
+.reps{font-size:clamp(38px,11vw,58px);line-height:.9;font-weight:800;font-variant-numeric:tabular-nums;color:var(--accent)}
+.reps .of{font-size:.42em;color:var(--mute);font-weight:600}
+.cap{font-size:.78rem;color:var(--mute)}
+.phase{display:flex;gap:6px;margin:10px 0 2px}
+.phase span{flex:1;text-align:center;font-size:.68rem;padding:4px 0;border-radius:6px;background:var(--panel2);color:var(--mute);
+  border:1px solid transparent;transition:.15s}
+.phase span.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent);font-weight:700}
+.phase span.done{background:var(--ok-soft);color:var(--ok)}
+.vis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.vis div{font-size:.7rem;color:var(--mute)}
+.vis div b{float:right;font-variant-numeric:tabular-nums;color:var(--ink);font-weight:600}
+.vis i{display:block;height:5px;background:var(--panel2);border-radius:99px;margin-top:4px;overflow:hidden;clear:both}
+.vis i b{display:block;height:100%;background:var(--accent);width:0;border-radius:99px;float:none}
+.romline{display:flex;justify-content:space-between;font-size:.76rem;color:var(--mute);margin-top:12px;
+  border-top:1px dashed var(--line);padding-top:8px}
+.romline b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+.tapbar{display:none;grid-template-columns:1.6fr 1fr;gap:8px;margin-top:12px}
+.tapbar.show{display:grid}
+.tapbar .tap{min-height:84px;font-size:1.05rem;font-weight:800;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.25}
+.tapbar .tap small{font-size:1.5rem;font-weight:800}
+.tapbar .side{display:grid;gap:8px}
+
+/* ── 表單元件 ── */
+button{font:inherit;min-height:46px;padding:0 14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);
+  cursor:pointer;border-radius:10px;transition:transform .06s,background .15s,border-color .15s}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:active:not(:disabled){transform:scale(.985)}
+button:disabled{opacity:.42;cursor:not-allowed}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+button.stop{background:var(--warm);border-color:var(--warm);color:#fff;font-weight:700}
+button.small{min-height:38px;font-size:.85rem;padding:0 10px}
+button.ghost{background:transparent}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.wide{grid-column:1/-1}
+.tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);margin:18px 0 0;gap:2px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:0 0 auto;min-height:46px;border:0;border-bottom:3px solid transparent;border-radius:0;padding:0 14px;
+  color:var(--mute);background:transparent;font-size:.9rem}
+.tabs button[aria-selected=true]{border-bottom-color:var(--accent);color:var(--ink);font-weight:800}
+/* 手機：改為 3+2 按鈕格，避免分頁被截斷 */
+@media (max-width:600px){
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;border-bottom:0;overflow:visible;margin-top:14px}
+  .tabs button{border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 4px;font-size:.78rem;background:var(--panel);color:var(--mute)}
+  .tabs button[aria-selected=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:800}
+}
+.panel[hidden]{display:none}
+.panel{padding:16px 0 0}
+details{border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;background:var(--panel);margin:10px 0}
+details[open]{padding-bottom:14px}
+summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center;gap:8px;font-size:.92rem}
+summary::marker{color:var(--accent)}
+label{display:block;margin:12px 0 5px;font-size:.82rem;font-weight:600;color:var(--mute)}
+input[type=text],input[type=number],select,textarea{width:100%;min-height:44px;padding:9px 11px;font:inherit;color:var(--ink);
+  background:var(--panel);border:1px solid var(--line);border-radius:9px}
+textarea{min-height:66px;resize:vertical}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:32px;padding:0;background:transparent;border:0}
+input[type=file]{width:100%;font-size:.85rem;padding:10px;border:1px dashed var(--line);border-radius:9px;background:var(--panel)}
+.val{color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
+.check{display:flex;align-items:flex-start;gap:10px;margin:9px 0;color:var(--ink);font-size:.88rem;font-weight:400;line-height:1.5}
+.check input{width:20px;height:20px;flex:0 0 auto;accent-color:var(--accent);margin-top:2px}
+.hint{font-size:.8rem;color:var(--mute);margin:8px 0 0;line-height:1.55}
+.msg{padding:10px 12px;border-left:4px solid var(--warm);background:var(--warm-soft);font-size:.85rem;margin:10px 0;border-radius:0 8px 8px 0}
+.msg.good{border-left-color:var(--ok);background:var(--ok-soft)}
+.msg:empty{display:none}
+ol.tips,ul.tips{margin:0;padding-left:1.2em;font-size:.86rem;color:var(--ink)}
+.tips li{margin:5px 0}
+.tips li::marker{color:var(--accent);font-weight:700}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.84rem}
+th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:600;font-size:.74rem;text-transform:none}
+.kv{display:grid;grid-template-columns:repeat(2,1fr);gap:0 18px;margin:8px 0 12px}
+@media (max-width:560px){.kv{grid-template-columns:1fr}}
+.kv div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:6px 0;font-size:.86rem}
+.kv div span{color:var(--mute)}
+.kv b{font-variant-numeric:tabular-nums;text-align:right;font-weight:700}
+.exports{display:grid;grid-template-columns:1fr;gap:8px}
+.legal{font-size:.76rem;color:var(--mute);line-height:1.6}
+.chart{width:100%;height:118px;display:block;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.dark-chart{border-color:#1e3138;background:#0a1418}
+.chartcard{padding:12px 14px 10px}
+/* 分段控制 */
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin-top:6px}
+.seg button{min-height:56px;height:auto;font-size:.82rem;padding:7px 6px;border-radius:9px;background:var(--panel2);border-color:transparent;color:var(--mute);line-height:1.3;white-space:normal}
+.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.seg button .stepnote{color:inherit;opacity:.78;display:block;margin:2px 0 0;font-weight:500;font-size:.72rem;line-height:1.25}
+.seg button[aria-pressed=true] .stepnote{opacity:.92}
+.stepnote{font-size:.78rem;color:var(--mute);margin:4px 0 0}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-size:.72rem;font-weight:700}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* ── 鼓勵動畫 ── */
+.cheerfx{width:92%;text-align:center;white-space:normal;position:absolute;left:50%;top:40%;transform:translate(-50%,-50%) scale(.6);opacity:0;pointer-events:none;
+  font-weight:900;font-size:clamp(22px,5.2vw,42px);color:#fff;letter-spacing:.02em;
+  text-shadow:0 2px 4px rgba(0,0,0,.45),0 8px 28px rgba(0,0,0,.55);z-index:5}
+.cheerfx.go{animation:cheerPop 1.15s cubic-bezier(.2,.9,.3,1) forwards}
+@keyframes cheerPop{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}
+  16%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}
+  62%{opacity:1;transform:translate(-50%,-64%) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-108%) scale(.94)}
+}
+.reps.pulse{animation:repPulse .55s ease-out}
+@keyframes repPulse{0%{transform:scale(1)}32%{transform:scale(1.16)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){
+  .cheerfx.go{animation:none;opacity:1;transform:translate(-50%,-50%)}
+  .reps.pulse{animation:none}
+}
+
+/* ── 統計卡 ── */
+.statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 4px}
+@media (max-width:520px){.statgrid{grid-template-columns:1fr 1fr}}
+.statgrid .card{padding:12px 14px}
+.statgrid .num{font-size:clamp(26px,7vw,34px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--accent)}
+.statgrid .num small{font-size:.42em;font-weight:600;color:var(--mute);margin-left:2px}
+.statgrid .cap{margin-top:2px}
+.chart.tall{height:190px}
+.dayrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:.86rem}
+.dayrow .d{width:5.4em;color:var(--mute);font-variant-numeric:tabular-nums}
+.dayrow .bar{flex:1;height:8px;background:var(--panel2);border-radius:99px;overflow:hidden}
+.dayrow .bar i{display:block;height:100%;background:var(--accent);border-radius:99px;width:0}
+.dayrow .n{width:3.2em;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.dayrow.today .d{color:var(--accent);font-weight:700}
+.dayrow.today .bar i{background:var(--ok)}
+.sumfx{z-index:101}
+.sumcard{max-width:470px;max-height:92vh;overflow:auto}
+.sumcard .trophy{display:block;margin:0 auto -2px}
+.sumcard .sumbar{height:12px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:10px 0 3px}
+.sumcard .sumbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ok));border-radius:99px;transition:width 1.3s ease .5s}
+.sumcard .chart{margin-top:10px}
+.trophy .cup{transform-box:fill-box;transform-origin:50% 100%;animation:trophyPop .95s cubic-bezier(.2,.9,.3,1.35) both,trophyFloat 2.6s ease-in-out 1s infinite}
+.trophy .tw{transform-box:fill-box;transform-origin:center;animation:twinkle 1.3s ease-in-out infinite}
+.trophy .t2{animation-delay:.25s}.trophy .t3{animation-delay:.5s}.trophy .t4{animation-delay:.75s}.trophy .t5{animation-delay:.1s}
+@keyframes trophyPop{0%{opacity:0;transform:scale(.1) rotate(-14deg)}55%{opacity:1;transform:scale(1.18) rotate(5deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
+@keyframes trophyFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes twinkle{0%,100%{opacity:.25;transform:scale(.55) rotate(0)}50%{opacity:1;transform:scale(1.25) rotate(35deg)}}
+.setline{margin-top:10px;text-align:center;font-weight:700;font-size:.86rem;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:5px 8px}
+.setline[hidden]{display:none}
+.restfx{position:absolute;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;background:rgba(6,14,18,.86);color:#fff;padding:14px;text-align:center}
+.restfx[hidden]{display:none}
+.restbox{max-width:440px;width:100%}
+.restbox .t{font-size:clamp(20px,5vw,30px);font-weight:800;color:#8be0a4;margin-bottom:6px}
+.restbox .s{font-size:clamp(13px,3.4vw,16px);margin-bottom:8px;line-height:1.55}
+.restbox .clock{font-size:clamp(40px,12vw,68px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;margin:4px 0 10px}
+.restbox .clock[hidden]{display:none}
+.restbox button{min-height:64px;font-size:1.25rem;padding:0 32px;min-width:min(260px,90%)}
+.goalfx{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;background:rgba(6,14,18,.66);padding:20px}
+.goalfx.show{display:flex}
+.goalfx > canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.goalcard{position:relative;max-width:420px;width:100%;text-align:center;padding:26px 22px 22px;background:var(--panel);
+  border:2px solid var(--ok);border-radius:20px;box-shadow:0 24px 60px -20px rgba(0,0,0,.75);animation:goalIn .55s cubic-bezier(.2,.9,.3,1.25)}
+.goalcard .big{font-size:3.4rem;line-height:1.1;display:inline-block;animation:goalBounce 1s ease-in-out infinite}
+.goalcard h2{font-size:1.45rem;margin:8px 0 6px;color:var(--ok)}
+.goalcard p{font-size:.95rem;margin:0 0 6px}
+@keyframes goalIn{0%{opacity:0;transform:scale(.6)}100%{opacity:1;transform:scale(1)}}
+@keyframes goalBounce{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-8px) rotate(6deg)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}.goalcard,.goalcard .big,.trophy .cup,.trophy .tw{animation:none}.sumcard .sumbar i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="topline">
+    <div>
+      <h1>膝伸展計數器</h1>
+      <p class="sub">鏡頭分析膝關節角度並自動計次。影像只在本機處理、不上傳；預設不錄影。</p>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <label for="voiceLang" class="sr">鼓勵語言</label>
+      <label for="mode" class="sr">使用模式</label>
+      <select id="mode" style="width:auto;min-height:36px;padding:4px 8px;font-size:.82rem">
+        <option value="research">模式：研究（依計畫）</option>
+        <option value="train">模式：訓練（鼓勵）</option>
+      </select>
+      <select id="voiceLang" style="width:auto;min-height:36px;padding:4px 8px;font-size:.82rem">
+        <option value="zh">鼓勵語音：中文</option>
+        <option value="tw">鼓勵語音：台語</option>
+      </select>
+      <span class="badge" id="lockBadge">規則未鎖定</span>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <!-- 左：畫面 -->
+    <div>
+      <div class="stagewrap">
+        <div class="stage" id="stage">
+          <video id="video" playsinline muted></video>
+          <canvas id="overlay"></canvas>
+          <div class="guide" id="guide">
+            <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <rect x="2.5" y="6" width="19" height="12.5" rx="2.5"/><circle cx="12" cy="12.2" r="3.4"/><path d="M4 18.5 8 15"/>
+            </svg>
+            <span>按「開啟鏡頭」，或到「影片分析」載入錄影檔</span>
+          </div>
+          <div class="rec" id="recDot">● 錄影中</div>
+          <div class="fps" id="fps"></div>
+          <div class="cheerfx" id="cheerFx" aria-hidden="true"></div>
+          <div class="restfx" id="restFx" hidden role="alert">
+            <div class="restbox">
+              <div class="t" id="restTitle"></div>
+              <div class="s" id="restSub"></div>
+              <div class="clock" id="restClock">00:00</div>
+              <button id="btnResume" class="primary">繼續運動</button>
+            </div>
+          </div>
+          <div class="banner" id="banner"></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="btnCam">開啟鏡頭</button>
+        <button id="btnSwitch" disabled>切換前後鏡頭</button>
+      </div>
+      <div class="card chartcard" style="margin-top:12px">
+        <div class="row" style="grid-template-columns:1fr;gap:0">
+          <canvas id="chartLive" class="chart" aria-label="近 20 秒膝角度曲線"></canvas>
+        </div>
+        <div class="cap" style="margin-top:6px">近 20 秒角度曲線；虛線為屈曲／伸展門檻，▾ AI 計次，▏人工點擊。</div>
+      </div>
+    </div>
+
+    <!-- 右：讀數 -->
+    <div class="card readout" id="readoutCard">
+      <svg class="gauge" viewBox="0 0 200 118" role="img" aria-label="膝關節角度儀表">
+        <defs>
+          <linearGradient id="gval" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#2b8a3e"/><stop offset="55%" stop-color="#0e7490"/><stop offset="100%" stop-color="#c2410c"/>
+          </linearGradient>
+        </defs>
+        <path id="arcBg" d="M20 106 A85 85 0 0 1 180 106" pathLength="100" fill="none" stroke="var(--panel2)" stroke-width="13" stroke-linecap="round"/>
+        <path id="arcFlex" d="M20 106 A85 85 0 0 1 180 106" pathLength="100" fill="none" stroke="var(--ok-soft)" stroke-width="13"/>
+        <path id="arcExt" d="M20 106 A85 85 0 0 1 180 106" pathLength="100" fill="none" stroke="var(--warm-soft)" stroke-width="13"/>
+        <path id="arcVal" d="M20 106 A85 85 0 0 1 180 106" pathLength="100" fill="none" stroke="url(#gval)" stroke-width="5" stroke-linecap="round"/>
+        <g id="needle" transform="rotate(-90 100 106)">
+          <line x1="100" y1="34" x2="100" y2="98" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>
+        </g>
+        <circle cx="100" cy="106" r="4.5" fill="var(--ink)"/>
+        <text x="16" y="117" font-size="10" fill="var(--mute)">0°</text>
+        <text x="168" y="117" font-size="10" fill="var(--mute)">180°</text>
+        <text x="100" y="30" font-size="9" fill="var(--mute)" text-anchor="middle" id="arcHint">屈曲 ≤ 110° / 伸展 ≥ 155°</text>
+      </svg>
+
+      <div class="readrow">
+        <div>
+          <div class="anglebig"><span id="angle">--</span><small>°</small></div>
+          <div class="cap">膝關節角度 · <span id="stateLabel">尚未開始</span></div>
+        </div>
+        <div class="repsbox">
+          <div class="reps"><span id="reps">0</span><span class="of" id="repsOf"> / 10</span></div>
+          <div class="cap">AI 次數 · <span id="timer">00:00</span></div>
+        </div>
+      </div>
+
+      <div class="phase" id="phaseBar">
+        <span data-ph="start">屈曲</span><span data-ph="ext">伸展</span><span data-ph="ret">回位</span>
+      </div>
+
+      <div class="setline" id="setLine" hidden></div>
+
+      <div class="vis">
+        <div>髖 <b id="visHv">--</b><i><b id="visH"></b></i></div>
+        <div>膝 <b id="visKv">--</b><i><b id="visK"></b></i></div>
+        <div>踝 <b id="visAv">--</b><i><b id="visA"></b></i></div>
+      </div>
+
+      <div class="romline"><span>本次活動範圍 <b id="romLive">--</b></span><span>峰值 <b id="peakLive">--</b></span></div>
+
+      <div class="tapbar" id="tapbar">
+        <button id="btnTap" class="tap">人工計次<small id="tapCount">0</small></button>
+        <div class="side">
+          <button id="btnUndo" class="small">撤銷上一筆</button>
+          <button id="btnStop" class="stop">停止回合</button>
+        </div>
+      </div>
+      <p class="stepnote" id="tapHint" hidden>空白鍵＝人工計次 · Esc＝停止</p>
+    </div>
+  </div>
+
+  <details id="idBlock" open>
+    <summary>研究識別（所有分頁共用）</summary>
+    <div class="row">
+      <div><label for="pid">研究代碼（勿填姓名）</label><input type="text" id="pid" autocomplete="off" placeholder="例如 C01"></div>
+      <div><label for="side">動作側別</label>
+        <select id="side"><option value="">請選擇</option><option value="L">左腿</option><option value="R">右腿</option></select></div>
+      <div><label for="session">測試時段（第幾次）</label><input type="number" id="session" min="1" max="20" step="1"></div>
+      <div><label for="round">回合</label><input type="number" id="round" min="1" max="20" step="1"></div>
+      <div><label for="phase">測試階段</label>
+        <select id="phase"><option value="verify">正式驗證</option><option value="pre">前測（開發用，不納入驗證）</option></select></div>
+      <div><label for="target">本回合目標次數（每組）</label><input type="number" id="target" min="1" max="100" step="1"></div>
+      <div><label for="obs1">觀察者 1 代碼</label><input type="text" id="obs1" autocomplete="off" placeholder="PT1"></div>
+      <div><label for="obs2">觀察者 2 代碼（選用）</label><input type="text" id="obs2" autocomplete="off" placeholder="PT2"></div>
+    </div>
+  </details>
+
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="pre" aria-selected="true">① 模型與校正</button>
+    <button role="tab" data-tab="formal" aria-selected="false">② 正式回合</button>
+    <button role="tab" data-tab="rec" aria-selected="false">③ 記錄與分析</button>
+    <button role="tab" data-tab="video" aria-selected="false">④ 影片分析</button>
+    <button role="tab" data-tab="set" aria-selected="false">⑤ 設定</button>
+    <button role="tab" data-tab="stats" aria-selected="false">⑥ 每日統計</button>
+  </nav>
+
+  <!-- ① 模型與校正 -->
+  <div class="panel" id="tab-pre">
+    <p class="stepnote" style="margin-bottom:10px">只需要三個決定：<b>動作範圍</b>、<b>靈敏度</b>，或直接 <b>一鍵自動校正</b>。</p>
+
+    <h3>1. 動作範圍</h3>
+    <p class="stepnote">選擇最接近個案狀況的預設值，數字會自動填入下方門檻。</p>
+    <div class="seg" id="presetSeg">
+      <button data-preset="std">標準<br><span class="stepnote">110° / 155°</span></button>
+      <button data-preset="wide">大範圍<br><span class="stepnote">90° / 165°</span></button>
+      <button data-preset="small">小範圍<br><span class="stepnote">125° / 135°</span></button>
+    </div>
+
+    <div class="row" style="margin-top:12px">
+      <div>
+        <label for="p_flex">屈曲門檻（起始／回位）≤ <span class="val" id="p_flexV">110</span>°</label>
+        <input type="range" id="p_flex" min="30" max="170" step="1">
+      </div>
+      <div>
+        <label for="p_ext">伸展門檻（達標）≥ <span class="val" id="p_extV">155</span>°</label>
+        <input type="range" id="p_ext" min="60" max="180" step="1">
+      </div>
+    </div>
+
+    <h3>2. 靈敏度</h3>
+    <p class="stepnote">門檻需要持續多久才成立。畫面雜訊多或個案動作慢，選「低」。</p>
+    <div class="seg" id="sensSeg">
+      <button data-sens="low">低<br><span class="stepnote">穩定 300 毫秒</span></button>
+      <button data-sens="mid">中<br><span class="stepnote">穩定 150 毫秒</span></button>
+      <button data-sens="high">高<br><span class="stepnote">穩定 80 毫秒</span></button>
+    </div>
+
+    <h3>3. 自動校正（建議）</h3>
+    <p class="stepnote">請個案做 2～3 次完整的膝伸展，系統依實際角度自動設定兩個門檻。</p>
+    <div class="row">
+      <div><label for="calSec">校正時間</label>
+        <select id="calSec"><option value="20">20 秒</option><option value="30">30 秒</option><option value="45">45 秒</option><option value="60">60 秒</option></select></div>
+      <div style="display:flex;align-items:flex-end;gap:8px">
+        <button id="btnCal" class="primary" style="flex:1" disabled>自動校正</button>
+        <button id="btnPractice" class="small" disabled style="flex:1">試計次</button>
+      </div>
+    </div>
+    <div class="msg" id="calInfo"></div>
+
+    <details id="advBox">
+      <summary>進階參數（多數情況不需調整）</summary>
+      <label for="p_cyc">一個週期至少 <span class="val" id="p_cycV">0.4</span> 秒（離開屈曲到回位）</label>
+      <input type="range" id="p_cyc" min="0" max="3" step="0.1">
+      <label for="p_pair">事件配對時間窗 ±<span class="val" id="p_pairV">1.5</span> 秒（AI 與人工）</label>
+      <input type="range" id="p_pair" min="0.5" max="5" step="0.25">
+      <label for="p_ratio">辨識成功標準：有效影格 ≥ <span class="val" id="p_ratioV">90</span>%</label>
+      <input type="range" id="p_ratio" min="50" max="100" step="1">
+      <label for="p_gap">辨識成功標準：最長節點遺失 ≤ <span class="val" id="p_gapV">0.5</span> 秒</label>
+      <input type="range" id="p_gap" min="0.3" max="5" step="0.1">
+      <label for="p_smooth">角度平滑：新影格權重 <span class="val" id="p_smoothV">0.5</span>（越小越平滑，1＝不平滑）</label>
+      <input type="range" id="p_smooth" min="0.1" max="1" step="0.05">
+      <button id="btnResetAdv" class="small" style="margin-top:12px">還原進階預設</button>
+      <p class="hint">計數規則：一次有效動作＝由屈曲範圍出發，達到伸展門檻，再回到屈曲範圍。未回位的重複動作不會多算。上述辨識標準請依研究計畫事先訂定。</p>
+    </details>
+
+    <div class="msg" id="lockInfo" style="margin-top:14px"></div>
+    <label for="ruleVer">規則版本（本次鎖定使用的編號）</label>
+    <select id="ruleVer"><option value="V1">V1（前測後的初版）</option><option value="V2">V2（第一次調整）</option><option value="V3">V3（第二次調整，上限）</option></select>
+    <p class="hint">計畫規定版本修改上限為兩次（至 V3）。鎖定 V2／V3 時必須填修改內容與理由，會留下紀錄並可匯出。</p>
+    <button id="btnLock" class="primary" style="width:100%;margin-top:6px">鎖定規則</button>
+  </div>
+
+  <!-- ② 正式回合 -->
+  <div class="panel" id="tab-formal" hidden>
+    <div class="msg" id="modeInfo"></div>
+    <div class="row3" style="margin-bottom:10px">
+      <div class="card" style="padding:10px 12px"><div class="cap">屈曲／伸展</div><b id="sumRange">—</b></div>
+      <div class="card" style="padding:10px 12px"><div class="cap">靈敏度</div><b id="sumSens">—</b></div>
+      <div class="card" style="padding:10px 12px"><div class="cap">目標次數</div><b id="sumTarget">—</b></div>
+    </div>
+
+    <details open>
+      <summary>開始前檢核（每個時段勾選一次）</summary>
+      <div id="checks"></div>
+    </details>
+
+    <label for="pre">測試前狀況（疼痛、疲勞、配合度、注意事項）</label>
+    <textarea id="pre" placeholder="例如：無疼痛、輕度疲憊、配合度佳"></textarea>
+
+    <div class="row">
+      <div><label for="sets">組數（每組次數＝上方「本回合目標次數」）</label><input type="number" id="sets" min="1" max="20" step="1"></div>
+      <div><label for="setRest">組間休息（秒）</label><input type="number" id="setRest" min="0" max="600" step="5"></div>
+    </div>
+    <p class="hint">組數設 2 以上時：每完成一組，會用語音與音效鼓勵並預告還剩幾組，接著進入組間休息；休息時間到了也要按「繼續運動」才會開始下一組，最後一組完成後按「結束本回合」。盲測模式下改以人工點擊次數判定一組是否完成（不會洩漏 AI 次數）。組數設 1 則維持單組、只提示達標。</p>
+
+    <div class="row">
+      <div><label for="cap">回合最長時間（秒，0＝不限；只算運動時間，不含組間休息）</label><input type="number" id="cap" min="0" max="900" step="10"></div>
+      <div><label for="camDist">攝影機距離／高度（公分，選填）</label>
+        <div class="row" style="gap:8px"><input type="number" id="camDist" placeholder="距離"><input type="number" id="camHeight" placeholder="高度"></div>
+      </div>
+    </div>
+
+    <label class="check"><input type="checkbox" id="blind"> 盲測模式（研究用，預設關閉）：測試中隱藏 AI 次數、鼓勵音效與分組提示，改由人工點擊判定組數，儲存後才揭曉</label>
+    <label class="check"><input type="checkbox" id="recOn"> 同步錄影（選用；僅存在本機，須經倫理核可）</label>
+
+    <div class="msg" id="gate"></div>
+    <button id="btnFormal" class="primary" style="width:100%;min-height:54px;font-size:1rem" disabled>開始正式回合（倒數 3 秒）</button>
+    <p class="hint">回合進行中，物理治療師可在讀數卡按「人工計次」，每完成一個完整週期（回到起始位置）點一次。這些時間點會與 AI 事件配對，用於漏算與誤算分析。</p>
+  </div>
+
+  <!-- ③ 記錄與分析 -->
+  <div class="panel" id="tab-rec" hidden>
+    <div id="postBox" hidden>
+      <h2 style="margin-top:0">本回合結束，請填寫記錄</h2>
+      <div class="kv" id="postInfo"></div>
+      <canvas id="chartRound" class="chart" aria-label="本回合膝角度曲線"></canvas>
+      <div class="cap" style="margin-top:6px">儲存後會標示 AI 事件（▾）與人工點擊（▏）。</div>
+      <div class="row" style="margin-top:8px">
+        <div><label for="m1">人工計數（觀察者 1）</label><input type="number" id="m1" min="0" step="1"></div>
+        <div><label for="m2">人工計數（觀察者 2，選用）</label><input type="number" id="m2" min="0" step="1"></div>
+        <div class="wide"><label for="mc">共同核對後的參考值（兩位觀察者不一致時必填）</label><input type="number" id="mc" min="0" step="1"></div>
+        <div><label for="done">是否完成本回合</label><select id="done"><option value="是">是</option><option value="否">否</option></select></div>
+        <div><label for="stopReason">結束／中止原因</label>
+          <select id="stopReason">
+            <option>完成預定次數</option><option>個案自行停止</option><option>疼痛增加</option><option>明顯疲勞</option>
+            <option>呼吸不適</option><option>頭暈</option><option>表情或行為顯示不適</option><option>照護人員判斷有安全疑慮</option>
+            <option>個案要求停止</option><option>設備或影像問題</option><option>其他</option>
+          </select></div>
+      </div>
+      <h3>住民參與情形與影像保存</h3>
+      <div class="row">
+        <div><label for="pStart">是否主動開始動作</label><select id="pStart"><option value="">未記錄</option><option value="是">是</option><option value="否">否</option></select></div>
+        <div><label for="pPrompt">需要提醒次數</label><input type="number" id="pPrompt" min="0" step="1"></div>
+        <div><label for="pStopReq">中途是否要求停止</label><select id="pStopReq"><option value="">未記錄</option><option value="否">否</option><option value="是">是</option></select></div>
+        <div><label for="vidSaved">影片是否完整保存</label><select id="vidSaved"><option value="是">是（本機錄影或另機拍攝）</option><option value="否">否</option></select></div>
+      </div>
+      <label for="occ">遮蔽／影像問題記錄</label><textarea id="occ"></textarea>
+      <label for="mf">漏算／誤算記錄（可事後補充）</label><textarea id="mf"></textarea>
+      <div class="msg" id="postMsg"></div>
+      <div class="row">
+        <button id="btnSave" class="primary">儲存並揭曉 AI 計數</button>
+        <button id="btnDiscard">捨棄本回合</button>
+      </div>
+      <div class="row" id="dlBox" hidden style="margin-top:8px">
+        <button id="btnDlFrames" class="small">下載逐幀 CSV</button>
+        <button id="btnDlVideo" class="small" disabled>下載本回合錄影</button>
+      </div>
+    </div>
+
+    <div id="resultBox" hidden>
+      <h2 style="margin-top:0">本回合結果</h2>
+      <div class="kv" id="resultKv"></div>
+    </div>
+    <div class="msg good" id="restBox" hidden></div>
+
+    <h2>時段記錄（每個時段填一次）</h2>
+    <p class="hint" id="sessLabel" style="margin-top:0"></p>
+    <div class="row">
+      <div><label for="ssSetup">設備架設時間（分鐘）</label><input type="number" id="ssSetup" min="0" step="1"></div>
+      <div><label for="ssTries">匯出嘗試次數（自動累計，可修正）</label><input type="number" id="ssTries" min="0" step="1"></div>
+      <div><label for="ssFails">匯出失敗次數（手動填）</label><input type="number" id="ssFails" min="0" step="1"></div>
+    </div>
+    <label for="ssReact">成績回饋後住民的反應</label><textarea id="ssReact"></textarea>
+    <div class="row">
+      <div><label for="ssNext">下次是否願意再做</label><select id="ssNext"><option value="">未記錄</option><option value="是">是</option><option value="否">否</option><option value="其他回應">其他回應</option></select></div>
+      <div><label for="ssChange">是否因成績要求增減次數／與先前比較／改變動作次數</label><select id="ssChange"><option value="">未記錄</option><option value="否">否</option><option value="是">是</option></select></div>
+    </div>
+    <label for="ssNote">說明（選填）</label><input type="text" id="ssNote" autocomplete="off">
+    <button id="btnFeedback" class="small" style="margin-top:10px;width:100%">顯示成績回饋畫面（本時段 AI 計數）</button>
+    <p class="hint">成績回饋依計畫在「每個時段結束後」才給住民看，並說明這是系統計數、可能有誤差；各時段的呈現方式請保持一致。</p>
+
+    <h2>各回合記錄</h2>
+    <div class="tablewrap" style="overflow-x:auto">
+      <table>
+        <thead><tr><th>時段-回合</th><th>側</th><th>人工</th><th>AI</th><th>誤差</th><th>|誤差|</th><th>辨識</th><th>納入</th></tr></thead>
+        <tbody id="roundRows"><tr><td colspan="8" class="cap">尚無記錄</td></tr></tbody>
+      </table>
+    </div>
+
+    <h2>描述性摘要</h2>
+    <label for="incl">納入回合</label>
+    <select id="incl"><option value="all">所有勾選「納入」的回合</option><option value="ok">僅辨識成功的回合</option></select>
+    <div class="kv" id="statsKv"></div>
+    <div id="statsVer" style="overflow-x:auto"></div>
+    <p class="hint">僅作單一個案的描述；不以重複回合數取代受試者人數，不計算 ICC 或族群層級效度。絕對百分比誤差在人工計數為 0 時不計算。</p>
+
+    <h2>匯出</h2>
+    <div class="exports">
+      <button id="exRounds">各回合彙總 CSV</button>
+      <button id="exEvents">事件表 CSV（AI 與人工事件配對）</button>
+      <button id="exSess">時段摘要 CSV（含流程可行性、成績回饋反應）</button>
+      <button id="exVer">版本調整紀錄 CSV（V1／V2／V3）</button>
+      <button id="exBackup">完整備份 JSON</button>
+      <label class="check" style="margin:0;justify-content:center"><span>匯入備份 JSON</span></label>
+      <input type="file" id="imBackup" accept="application/json,.json">
+      <button id="btnClear" class="small">清除本機所有回合記錄</button>
+    </div>
+    <p class="hint">逐幀資料與錄影不會保存在瀏覽器內，請在每回合結束後立即下載。</p>
+  </div>
+
+  <!-- ④ 影片分析 -->
+  <div class="panel" id="tab-video" hidden>
+    <ul class="tips">
+      <li>用同一套已鎖定的規則分析錄影檔。同一檔案重複分析只能檢視系統處理是否可重現。</li>
+      <li>分析時請由第二位觀察者在看影片時按「人工計次」，建立影片核對的參考事件。</li>
+      <li>鎖定規則後才能儲存回合；未鎖定時僅能「試分析」。</li>
+    </ul>
+    <label for="vfile">選擇影片檔</label>
+    <input type="file" id="vfile" accept="video/*">
+    <div class="row">
+      <div><label for="videoId">影片代碼（同檔重複分析請用相同代碼）</label><input type="text" id="videoId" autocomplete="off" placeholder="例如 C01_S1_R1"></div>
+      <div><label for="vrate">播放速度</label>
+        <select id="vrate"><option value="1">1×</option><option value="0.5">0.5×（較不易掉格）</option><option value="0.25">0.25×</option></select></div>
+    </div>
+    <div class="msg" id="vInfo"></div>
+    <div class="row">
+      <button id="btnVStart" class="primary" disabled>從頭開始分析</button>
+      <button id="btnVPause" disabled>暫停／繼續</button>
+    </div>
+  </div>
+
+  <!-- ⑤ 設定 -->
+  <div class="panel" id="tab-set" hidden>
+    <div class="row">
+      <div><label for="res">要求的攝影解析度</label>
+        <select id="res"><option value="1080">1080p（論文建議）</option><option value="720">720p（手機較快）</option></select></div>
+      <div><label for="model">AI 模型</label>
+        <select id="model"><option value="lite">輕量（較快）</option><option value="full">標準（較準、較慢）</option></select></div>
+      <div><label for="rot">畫面旋轉（躺姿拍攝骨架亂跳時使用）</label>
+        <select id="rot"><option value="0">不旋轉</option><option value="90">順時針 90°</option><option value="270">逆時針 90°</option></select></div>
+      <div><label for="rest">回合間休息提示（秒）</label><input type="number" id="rest" min="0" max="600" step="10"></div>
+      <div><label for="maskEdge">隱私遮罩邊</label>
+        <select id="maskEdge"><option value="none">不遮罩</option><option value="top">上方</option><option value="bottom">下方</option><option value="left">左側</option><option value="right">右側</option></select></div>
+      <div><label for="maskPct">遮罩範圍：<span class="val" id="maskPctV">30</span>%</label><input type="range" id="maskPct" min="0" max="70" step="5"></div>
+    </div>
+    <label for="light">光線／場域備註（選填）</label>
+    <input type="text" id="light" autocomplete="off" placeholder="例如 日光燈、床邊窗光">
+    <label class="check"><input type="checkbox" id="beep"> 非盲測時，每次計數發出提示音</label>
+
+    <h3 style="margin-top:18px">鼓勵音效</h3>
+    <p class="hint" style="margin-top:0">每完成一次完整計數（屈曲 → 伸展 → 回位）就播放一次鼓勵音效，並在畫面上顯示鼓勵字樣。</p>
+    <label class="check"><input type="checkbox" id="cheerOn"> 開啟鼓勵音效（每完成 1 次就播放）</label>
+    <label class="check"><input type="checkbox" id="cheerVisual"> 同時顯示畫面鼓勵動畫</label>
+    <label class="check"><input type="checkbox" id="cheerSpeak"> 用中文女聲唸出鼓勵字句（每次計數）</label>
+    <p class="hint" id="cheerVoiceInfo" style="margin-top:0"></p>
+
+    <label for="cheerPreset">鼓勵音效</label>
+    <select id="cheerPreset">
+      <option value="chime">清脆鈴聲（預設）</option>
+      <option value="ding">單音叮</option>
+      <option value="rise">上行三音</option>
+      <option value="pop">輕快彈跳</option>
+      <option value="bell">柔和鐘聲</option>
+      <option value="custom">自訂音效（上傳檔案）</option>
+    </select>
+
+    <div id="cheerCustomBox" hidden>
+      <label for="cheerFile">上傳自訂音效（mp3／wav／ogg／m4a，建議 1～3 秒）</label>
+      <input type="file" id="cheerFile" accept="audio/*">
+      <div class="msg" id="cheerFileMsg"></div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnCheerTest" class="small">試聽目前音效</button>
+        <button id="btnCheerClear" class="small">移除自訂音效</button>
+      </div>
+      <p class="hint" id="cheerFileInfo"></p>
+    </div>
+    <div class="row" style="margin-top:8px" id="cheerTestRow">
+      <button id="btnCheerTest2" class="small">試聽目前音效</button>
+      <div><label for="cheerVol" style="margin-top:0">音量：<span class="val" id="cheerVolV">70</span>%</label>
+        <input type="range" id="cheerVol" min="0" max="100" step="5"></div>
+    </div>
+    <p class="hint">自訂音效只存在這台裝置的瀏覽器內，不會上傳到網路。盲測模式下鼓勵音效會自動靜音，以免洩漏 AI 計數。</p>
+    <h3 style="margin-top:18px">每日目標與慶祝</h3>
+    <p class="hint" style="margin-top:0">今日累計完成次數（與「⑥ 每日統計」相同）一達到目標，就會顯示恭喜畫面、彩帶動畫並用語音道賀。每天每個目標只慶祝一次。</p>
+    <label for="goalSet">每日目標次數</label>
+    <input type="number" id="goalSet" min="1" max="500" step="1">
+    <label class="check"><input type="checkbox" id="goalFxOn"> 達成每日目標時顯示慶祝動畫與語音</label>
+    <button id="btnGoalTest" class="small">預覽慶祝動畫</button>
+    <p class="hint">盲測模式進行中不會即時慶祝，會等儲存回合後再顯示，以免洩漏 AI 計數。</p>
+    <p class="hint">遮罩會套用在畫面顯示與同步錄影，AI 辨識仍使用完整畫面，影像不會傳到網路。AI 模型檔需連網下載（首次約數 MB）。</p>
+    <div class="kv" id="verKv"></div>
+    <p class="legal">本工具為研究用的影像估測，不是醫療器材，數值未經臨床驗證。正式使用前請完成研究倫理審查、機構許可與知情同意；測試中如個案疼痛、疲勞或不適，應立即停止。AI 計數與角度為單一鏡頭 2D 估算，需以人工計數與影片核對。</p>
+  </div>
+
+  <!-- ⑥ 每日統計 -->
+  <div class="panel" id="tab-stats" hidden>
+    <h2 style="margin-top:0">今日完成次數</h2>
+    <div class="statgrid">
+      <div class="card"><div class="num" id="stToday">0<small>次</small></div><div class="cap">今日完成</div></div>
+      <div class="card"><div class="num" id="stWeek">0<small>次</small></div><div class="cap">本週完成</div></div>
+      <div class="card"><div class="num" id="stStreak">0<small>天</small></div><div class="cap">連續達標天數</div></div>
+    </div>
+    <p class="hint" id="stTodayNote">完成次數以「完整計數」累計：屈曲 → 伸展 → 回位才算 1 次。資料存在這台裝置的瀏覽器。</p>
+
+    <h2>本週報表</h2>
+    <div class="row" style="grid-template-columns:1fr auto;align-items:end;gap:8px">
+      <div><label for="weekGoal" style="margin-top:0">每日目標次數</label>
+        <input type="number" id="weekGoal" min="1" max="500" step="1" value="30"></div>
+      <button id="btnWeekReport" class="primary" style="min-height:44px">產生本週報表</button>
+    </div>
+    <div class="msg" id="weekMsg"></div>
+
+    <div id="weekBox" hidden>
+      <div class="statgrid" style="grid-template-columns:repeat(2,1fr)">
+        <div class="card"><div class="num" id="wkTotal">0<small>次</small></div><div class="cap">本週合計</div></div>
+        <div class="card"><div class="num" id="wkAvg">0<small>次</small></div><div class="cap">每日平均</div></div>
+      </div>
+      <div class="card chartcard" style="margin-top:10px">
+        <canvas id="chartWeek" class="chart tall" aria-label="本週每日完成次數長條圖"></canvas>
+        <div class="cap" style="margin-top:6px">本週每日完成次數（虛線為每日目標）</div>
+      </div>
+      <div id="weekDays" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:10px">
+        <button id="btnWeekCsv" class="small">下載本週 CSV</button>
+        <button id="btnWeekPrint" class="small">列印／存成 PDF</button>
+      </div>
+    </div>
+
+    <h2>最近 14 天</h2>
+    <div id="recentDays"></div>
+    <div class="row" style="margin-top:12px">
+      <button id="btnStatsCsv" class="small">下載全部每日統計 CSV</button>
+      <button id="btnStatsClear" class="small">清除每日統計</button>
+    </div>
+    <p class="hint">每日統計與回合紀錄分開儲存：即使清除回合紀錄，每日完成次數仍會保留，方便長期追蹤。</p>
+  </div>
+</main>
+
+<div class="goalfx sumfx" id="sumFx" role="dialog" aria-label="今日運動成果">
+  <canvas id="sumCv"></canvas>
+  <div class="goalcard sumcard">
+    <svg class="trophy" viewBox="0 0 160 160" width="170" height="170" aria-hidden="true">
+      <defs>
+        <linearGradient id="goldG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset=".55" stop-color="#f5b700"/><stop offset="1" stop-color="#c98a00"/></linearGradient>
+        <polygon id="starP" points="0.00,-10.00 2.47,-3.40 9.51,-3.09 3.99,1.30 5.88,8.09 0.00,4.20 -5.88,8.09 -3.99,1.30 -9.51,-3.09 -2.47,-3.40"/>
+      </defs>
+      <g class="tw t1"><use href="#starP" transform="translate(26 42) scale(1.3)" fill="#ffd84d"/></g>
+      <g class="tw t2"><use href="#starP" transform="translate(136 34) scale(1.6)" fill="#fff3b0"/></g>
+      <g class="tw t3"><use href="#starP" transform="translate(28 114) scale(1)" fill="#ffd84d"/></g>
+      <g class="tw t4"><use href="#starP" transform="translate(136 108) scale(1.1)" fill="#fff3b0"/></g>
+      <g class="tw t5"><use href="#starP" transform="translate(80 14) scale(.9)" fill="#ffd84d"/></g>
+      <g class="cup">
+        <path d="M52 30h56v36c0 22-12 36-28 36s-28-14-28-36z" fill="url(#goldG)" stroke="#b97d00" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M52 40H34c0 22 9 34 24 36M108 40h18c0 22-9 34-24 36" fill="none" stroke="#e0a100" stroke-width="7" stroke-linecap="round"/>
+        <rect x="73" y="100" width="14" height="22" rx="2" fill="#e0a100"/>
+        <path d="M52 122h56l8 16H44z" fill="#b97d00"/>
+        <rect x="46" y="136" width="68" height="9" rx="3" fill="#8a5e00"/>
+        <path d="M60 36c0 20 4 38 13 52" stroke="#fff" stroke-opacity=".5" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <use href="#starP" transform="translate(82 62) scale(2.2)" fill="#fff" stroke="#b97d00" stroke-width=".8"/>
+      </g>
+    </svg>
+    <h2 id="sumTitle">今日運動完成！</h2>
+    <p id="sumTxt"></p>
+    <div id="sumDaily">
+      <div class="sumbar"><i id="sumBarI"></i></div>
+      <div class="cap" id="sumBarTxt"></div>
+      <canvas id="chartSum" class="chart tall" aria-label="本週每日完成次數長條圖"></canvas>
+      <div class="cap" style="margin-top:6px">本週每日完成次數（虛線為每日目標，亮色為今天）</div>
+    </div>
+    <p class="cap" id="sumNote" style="margin-top:8px">此為系統計數，可能與實際次數有誤差，僅供參考。</p>
+    <button class="primary" id="sumClose" style="margin-top:12px;min-width:170px">好，去填寫記錄</button>
+  </div>
+</div>
+
+<div class="goalfx" id="goalFx" role="alertdialog" aria-live="assertive" aria-label="達成每日目標">
+  <canvas id="goalCv"></canvas>
+  <div class="goalcard">
+    <div class="big" aria-hidden="true">🎉</div>
+    <h2>恭喜完成今日目標！</h2>
+    <p id="goalTxt"></p>
+    <button class="primary" id="goalClose" style="margin-top:10px;min-width:150px">太好了，繼續</button>
+  </div>
+</div>
+
+<noscript><p style="text-align:center;padding:20px">本工具需要 JavaScript 才能執行。</p></noscript>
+
+<script>
+(function(){
+"use strict";
+
+/* ============================================================
+   常數
+   ============================================================ */
+const APP_VERSION = "3.0";
+const MP_VERSION = "tasks-vision@0.10.14";
+const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const WASM = CDN + "/wasm";
+const MODELS = {
+  lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+  full: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task"
+};
+const LEGS = { L: [23, 25, 27], R: [24, 26, 28] };
+const BONES = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],
+  [27,29],[29,31],[27,31],[28,30],[30,32],[28,32]];
+const MIN_VIS = 0.5; // 有效影格：髖、膝、踝可見度皆 ≥ 0.5（計畫表 4 暫定門檻）
+const LOSS_MIN_MS = 300;
+
+/* 簡化後的模型：2 個門檻 + 1 個靈敏度（其餘自動推導） */
+const SENS = {
+  low:  { debounce: 300, label: "低" },
+  mid:  { debounce: 150, label: "中" },
+  high: { debounce: 80,  label: "高" }
+};
+const PRESETS = {
+  std:   { flex: 110, ext: 155, label: "標準" },
+  wide:  { flex: 90,  ext: 165, label: "大範圍" },
+  small: { flex: 125, ext: 135, label: "小範圍" }
+};
+const ADV_DEFAULTS = { minCycle: 0.4, pair: 1.5, critRatio: 90, critGap: 0.5, smooth: 0.5 };
+
+const CHECK_ITEMS = [
+  "已完成研究倫理審查／必要程序、機構許可及知情同意。",
+  "已確認個案當日狀況適合執行，且主動膝伸展無明顯禁忌。",
+  "攝影畫面已涵蓋髖、膝、踝；攝影機位置、距離及角度已固定。",
+  "已確認影像中下肢沒有床單、床欄或照護用品造成持續遮蔽。",
+  "已完成骨架關節點辨識前測及個案化動作門檻設定。",
+  "本時段所用系統版本已鎖定並記錄；版本修改已有影片核對依據。",
+  "測試中計數的即時畫面不讓住民看見；事後以 AI 計數呈現成績並說明可能有誤差，回饋的時間與呈現方式於各時段一致。",
+  "AI 系統與人工計數紀錄可同步保存或於事後核對。",
+  "已告知住民可隨時停止，並確認測試過程有照護人員在旁。",
+  "已建立檔案編碼、存取權限及資料保存／刪除方式。"
+];
+
+/* ============================================================
+   小工具
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const video = $("video"), cv = $("overlay"), ctx = cv.getContext("2d");
+const pad = n => String(n).padStart(2, "0");
+const stamp = d => d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+const localStr = d => d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+const fmtTime = s => { s = Math.max(0, Math.floor(s)); return pad(Math.floor(s/60)) + ":" + pad(s%60); };
+const fx = (v, d) => (v == null || !Number.isFinite(v)) ? "" : v.toFixed(d == null ? 1 : d);
+const esc = v => { v = String(v == null ? "" : v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+const safe = s => (s || "").replace(/[^\w\-]+/g, "_").slice(0, 40) || "unnamed";
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function download(name, text, type) {
+  try { _download(name, text, type); countExport(false); }
+  catch (e) { countExport(true); flash("匯出失敗：" + (e && e.message), 6000); }
+}
+function _download(name, text, type) {
+  const blob = text instanceof Blob ? text : new Blob(["\ufeff" + text], { type: type || "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* ============================================================
+   核心運算
+   ============================================================ */
+function angleAt(a, b, c) {
+  const v1x = a[0]-b[0], v1y = a[1]-b[1], v2x = c[0]-b[0], v2y = c[1]-b[1];
+  const m = Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y);
+  if (!m) return NaN;
+  const d = (v1x*v2x + v1y*v2y) / m;
+  return Math.acos(clamp(d, -1, 1)) * 180 / Math.PI;
+}
+
+/* 週期計數：屈曲範圍 → 伸展門檻 → 回到屈曲範圍，才算一次。 */
+function createCycleCounter(getCfg) {
+  let s;
+  const init = t0 => ({ t0, armed:false, reachedE:false, inFc:false, fSince:null, eSince:null, fExit:null, exc:null, wasF:false,
+    min:Infinity, peak:-Infinity, peakT:0, extT:null, zone:"M", count:0, events:[], rejected:0 });
+  const api = {
+    reset(t0) { s = init(t0); },
+    interrupt() { s.fSince = null; s.eSince = null; s.inFc = false; },
+    get count() { return s.count; },
+    get events() { return s.events; },
+    get rejected() { return s.rejected; },
+    get peak() { return s.peak; },
+    get min() { return s.min; },
+    get rom() { return Number.isFinite(s.peak) && Number.isFinite(s.min) ? s.peak - s.min : NaN; },
+    get phase() {
+      if (!s.armed) return "wait";
+      if (s.reachedE) return s.zone === "E" ? "ext" : "ret";
+      return s.zone === "F" ? "start" : "rise";
+    },
+    step(ang, now, leg) {
+      const cfg = getCfg();
+      const deb = cfg.debounce, minCycle = cfg.minCycle;
+      const inF = ang <= cfg.flex, inE = ang >= cfg.ext;
+      s.zone = inF ? "F" : (inE ? "E" : "M");
+      if (inF) {
+        if (s.fSince == null) s.fSince = now;
+        s.wasF = true;
+      } else {
+        if (s.wasF) { if (s.exc == null) s.exc = now; s.fExit = now; s.wasF = false; }
+        s.fSince = null; s.inFc = false;
+      }
+      if (inE) { if (s.eSince == null) s.eSince = now; } else s.eSince = null;
+      if (s.armed) {
+        if (ang < s.min) s.min = ang;
+        if (ang > s.peak) { s.peak = ang; s.peakT = now; }
+      }
+      if (s.armed && !s.reachedE && s.eSince != null && now - s.eSince >= deb) {
+        s.reachedE = true; s.extT = s.eSince;
+      }
+      let ev = null;
+      if (inF && !s.inFc && now - s.fSince >= deb) {
+        s.inFc = true;
+        if (s.armed && s.reachedE) {
+          const cyc = (s.fSince - (s.exc == null ? s.fSince : s.exc)) / 1000; // 自「離開屈曲範圍的第一刻」起算，避免邊界雜訊把週期切短
+          if (cyc >= minCycle) {
+            s.count++;
+            ev = { n:s.count, time:(s.fSince - s.t0)/1000, countTime:(now - s.t0)/1000, extTime:(s.extT - s.t0)/1000,
+              peakTime:(s.peakT - s.t0)/1000, peak:s.peak, min:s.min, rom:s.peak - s.min, cycle:cyc, leg, latency:NaN };
+            s.events.push(ev);
+          } else s.rejected++;
+          s.reachedE = false;
+        }
+        s.exc = null;
+        s.armed = true; s.min = ang; s.peak = ang; s.peakT = now; s.extT = null;
+      }
+      return ev;
+    }
+  };
+  api.reset(0);
+  return api;
+}
+
+function matchEvents(ai, man, win) {
+  const cand = [];
+  for (let i = 0; i < ai.length; i++) {
+    for (let j = 0; j < man.length; j++) {
+      const d = Math.abs(ai[i] - man[j]);
+      if (d <= win) cand.push([d, i, j]);
+    }
+  }
+  cand.sort((x, y) => x[0]-y[0] || x[1]-y[1] || x[2]-y[2]);
+  const ua = new Set(), um = new Set(), matches = [];
+  for (const c of cand) {
+    if (ua.has(c[1]) || um.has(c[2])) continue;
+    ua.add(c[1]); um.add(c[2]); matches.push({ ai:c[1], man:c[2], dt:ai[c[1]] - man[c[2]] });
+  }
+  matches.sort((x, y) => x.ai - y.ai);
+  return { tp:matches.length,
+    fp:ai.length - ua.size, fn:man.length - um.size,
+    fpIdx:ai.map((_, i) => i).filter(i => !ua.has(i)),
+    fnIdx:man.map((_, j) => j).filter(j => !um.has(j)),
+    matches };
+}
+function errMetrics(ai, ref) { const d = ai - ref; return { directed:d, abs:Math.abs(d), ape:ref > 0 ? Math.abs(d)/ref*100 : null }; }
+function describe(arr) {
+  const a = arr.filter(Number.isFinite).sort((x, y) => x - y), n = a.length;
+  if (!n) return { n:0, mean:NaN, median:NaN, min:NaN, max:NaN };
+  const mean = a.reduce((sum, x) => sum + x, 0) / n;
+  const median = n % 2 ? a[(n-1)/2] : (a[n/2-1] + a[n/2]) / 2;
+  return { n, mean, median, min:a[0], max:a[n-1] };
+}
+function fnv(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, "0");
+}
+function createLossTracker(minMs) {
+  let start = null, episodes = 0, longest = 0;
+  const close = ts => { const g = ts - start; if (g >= minMs) episodes++; if (g > longest) longest = g; start = null; };
+  return {
+    reset() { start = null; episodes = 0; longest = 0; },
+    update(ts, ok) { if (!ok) { if (start == null) start = ts; } else if (start != null) close(ts); },
+    finish(ts) { if (start != null) close(ts); },
+    get episodes() { return episodes; },
+    get longest() { return longest; }
+  };
+}
+
+/* ============================================================
+   狀態
+   ============================================================ */
+const K_SET = "kneeStudy.v3.settings", K_ROUNDS = "kneeStudy.v3.rounds", K_LOCK = "kneeStudy.v3.lock";
+const K_DAILY = "kneeStudy.v3.daily", K_CHEER = "kneeStudy.v3.cheerAudio";
+const P = { flex:110, ext:155, sensitivity:"mid", minCycle:0.4, pair:1.5, critRatio:90, critGap:0.5, smooth:0.5 };
+const S = {
+  pid:"", side:"", session:1, round:1, target:10, obs1:"", obs2:"", pre:"", cap:180, blind:false, uiVer:5, mode:"research", phase:"verify", ruleVer:"V1", recOn:false,
+  model:"lite", rot:0, res:"1080", camDist:"", camHeight:"", light:"", maskEdge:"none", maskPct:30, beep:true,
+  cheerOn:true, cheerVisual:true, cheerSpeak:true, voiceLang:"zh", goalFx:true, cheerPreset:"chime", cheerVol:70, weekGoal:30,
+  calSec:30, rest:300, sets:1, setRest:60, incl:"all", videoId:"", preset:"std",
+  checks:CHECK_ITEMS.map(() => false), checkSession:1, calMethod:"manual", calInfo:null
+};
+let L = { locked:false, lockTime:"", lockId:"", method:"", params:null, calib:null, history:[] };
+let rounds = [];
+
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+(function load() {
+  try {
+    const saved = lsGet(K_SET, {});
+    if (saved.S) for (const k in S) if (k in saved.S) S[k] = saved.S[k];
+    const oldUi = saved.S ? saved.S.uiVer : null;
+    if (saved.P) for (const k in P) if (k in saved.P) P[k] = saved.P[k];
+    L = Object.assign(L, lsGet(K_LOCK, {}));
+    if (saved.S && oldUi !== 5) { // 依研究計畫對齊的一次性設定遷移
+      S.blind = false; S.uiVer = 5;
+      if (S.rest === 120) S.rest = 300;
+      if (S.sets === 3) S.sets = 1;
+      S.checks = CHECK_ITEMS.map(() => false); // 檢核表改為與附錄二一致（10 項），需重新勾選
+      if (!L.locked && P.critGap === 1) P.critGap = 0.5;
+    }
+    const r = lsGet(K_ROUNDS, []); if (Array.isArray(r)) rounds = r;
+    if (L.locked && L.params) Object.assign(P, L.params);
+  } catch (e) {}
+})();
+
+const saveSet = () => lsSet(K_SET, { S, P });
+const saveLock = () => lsSet(K_LOCK, L);
+const saveRounds = () => lsSet(K_ROUNDS, rounds);
+const K_SESS = "kneeStudy.v5.sessions", K_DISC = "kneeStudy.v5.discards";
+let sessions = lsGet(K_SESS, {}), discards = lsGet(K_DISC, []);
+if (!sessions || typeof sessions !== "object" || Array.isArray(sessions)) sessions = {};
+if (!Array.isArray(discards)) discards = [];
+const saveSessions = () => lsSet(K_SESS, sessions);
+const saveDiscards = () => lsSet(K_DISC, discards);
+const researchMode = () => S.mode !== "train";
+const blindOn = () => researchMode() || S.blind;
+const sessKey = () => (S.pid || "") + "|" + S.session;
+function sess() {
+  const k = sessKey();
+  return sessions[k] || (sessions[k] = { pid:S.pid, session:S.session, setupMin:"", exportTries:0, exportFails:0, fbReact:"", fbNext:"", fbChange:"", fbNote:"" });
+}
+function countExport(fail) {
+  if (!S.pid) return;
+  const e = sess(); e.exportTries = (Number(e.exportTries) || 0) + 1;
+  if (fail) e.exportFails = (Number(e.exportFails) || 0) + 1;
+  saveSessions();
+  if (typeof renderSession === "function") renderSession();
+}
+const wf = r => Number(r.frames_total) > 0 && Number(r.frames_ok) > 0 && r.frames_exported === "是"; // 攝影、辨識、紀錄（已存檔）、匯出（逐幀 CSV）
+
+/* ============================================================
+   每日完成統計（獨立儲存，清除回合紀錄不影響）
+   ============================================================ */
+const dayKey = (d) => { d = d || new Date(); return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); };
+let daily = {};
+
+function saveDaily() { lsSet(K_DAILY, daily); }
+
+function loadDaily() {
+  const d = lsGet(K_DAILY, {});
+  daily = (d && typeof d === "object" && !Array.isArray(d)) ? d : {};
+}
+
+/* 記錄一次完成次數；僅在真正完成 1 次時呼叫 */
+function addDaily(n, at) {
+  const k = dayKey(at ? new Date(at) : new Date());
+  const cur = daily[k] || { reps:0, rounds:0 };
+  cur.reps += (n == null ? 1 : n);
+  daily[k] = cur;
+  saveDaily();
+  const ts = $("stToday");
+  if (ts) renderDailyStats();
+  checkGoal(k);
+}
+
+/* ── 每日目標達成慶祝 ── */
+let goalTimer = null, confettiId = 0, pendingGoal = null;
+const goalOf = () => Number(S.weekGoal) > 0 ? Number(S.weekGoal) : 30;
+function checkGoal(k) {
+  const cur = daily[k], g = goalOf();
+  if (!cur || cur.reps < g || cur.goalHit === g) return;
+  cur.goalHit = g; saveDaily();
+  if (S.goalFx === false || researchMode()) return;
+  if (blindNow()) pendingGoal = { reps:cur.reps, goal:g };
+  else celebrateGoal(cur.reps, g);
+}
+function goalSound() {
+  unlockAudio();
+  if (!actx) return;
+  const vol = clamp((S.cheerVol || 0) / 100, 0, 1);
+  if (vol <= 0) return;
+  const seq = [[523.25,0],[659.25,.12],[783.99,.24],[1046.5,.36],[783.99,.52],[1046.5,.64],[1318.5,.76]];
+  try {
+    const base = actx.currentTime + 0.02;
+    for (const n of seq) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = "triangle"; o.frequency.value = n[0];
+      const t0 = base + n[1], dur = n[1] > .7 ? .5 : .16;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.22 * vol), t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(actx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    }
+  } catch (e) {}
+}
+let pendingSummary = null;
+function showSummary(info) {
+  const el = $("sumFx");
+  if (!el) return;
+  info = info || {};
+  const research = !!info.research;
+  $("sumDaily").hidden = research;
+  if (research) {
+    $("sumTitle").textContent = "本時段完成，辛苦了！";
+    $("sumTxt").textContent = "本時段 AI 計數共 " + info.reps + " 次（" + info.rounds + " 回合）。";
+    el.classList.add("show");
+    goalSound();
+    setTimeout(() => say(msg("sumDone", { today:info.reps })), 400);
+    startConfetti("sumCv");
+    return;
+  }
+  const k = dayKey(), today = dailyReps(k), g = goalOf(), hit = today >= g;
+  $("sumTitle").textContent = hit ? "今日目標達成，你是冠軍！" : "今日運動完成！";
+  $("sumTxt").textContent = "本回合完成 " + info.reps + " 次" +
+    (info.totalSets >= 2 ? "（" + info.sets + " / " + info.totalSets + " 組）" : "") + "，今日累計 " + today + " 次。";
+  const pct = Math.min(100, Math.round(today / g * 100));
+  $("sumBarI").style.width = "0";
+  $("sumBarTxt").textContent = "今日目標 " + g + " 次・完成 " + pct + "%";
+  el.classList.add("show");
+  setTimeout(() => { $("sumBarI").style.width = pct + "%"; }, 60);
+  const days = weekDays();
+  drawWeekChart(days.map(d => dailyReps(dayKey(d))), g, days, "chartSum");
+  goalSound();
+  setTimeout(() => say(hit ? msg("sumHit") : msg("sumDone", { today })), 400);
+  if (navigator.vibrate) { try { navigator.vibrate([60, 60, 60, 60, 160]); } catch (e) {} }
+  startConfetti("sumCv");
+}
+function closeSummary() { confettiId++; const el = $("sumFx"); if (el) el.classList.remove("show"); }
+
+function celebrateGoal(reps, goal) {
+  const el = $("goalFx");
+  if (!el) return;
+  $("goalTxt").textContent = "今天已完成 " + reps + " 次，達成每日目標 " + goal + " 次！你真的很棒！";
+  el.classList.add("show");
+  goalSound();
+  setTimeout(() => say(msg("goal")), 350);
+  if (navigator.vibrate) { try { navigator.vibrate([60, 60, 60, 60, 160]); } catch (e) {} }
+  startConfetti();
+  clearTimeout(goalTimer); goalTimer = setTimeout(closeGoal, 10000);
+}
+function closeGoal() {
+  clearTimeout(goalTimer); confettiId++;
+  const el = $("goalFx"); if (el) el.classList.remove("show");
+}
+function startConfetti(cid) {
+  const c = $(cid || "goalCv"), dpr = window.devicePixelRatio || 1;
+  const W = c.clientWidth || window.innerWidth, H = c.clientHeight || window.innerHeight;
+  c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+  const g = c.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cols = ["#f94144","#f3722c","#f9c74f","#90be6d","#43aa8b","#4cc9f0","#b388eb"];
+  const ps = [];
+  for (let i = 0; i < 160; i++) ps.push({ x:Math.random() * W, y:-20 - Math.random() * H * 0.7,
+    vx:(Math.random() - .5) * 3, vy:2 + Math.random() * 4, s:6 + Math.random() * 8,
+    r:Math.random() * 6.28, vr:(Math.random() - .5) * .3, col:cols[i % cols.length] });
+  const id = ++confettiId, t0 = performance.now();
+  const loop = now => {
+    if (id !== confettiId) return;
+    const el = now - t0;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    for (const p of ps) {
+      p.x += p.vx + Math.sin((p.y + el * .05) * .02) * .8; p.y += p.vy; p.r += p.vr;
+      if (p.y > H + 20 && el < 7000) { p.y = -20; p.x = Math.random() * W; }
+      g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.col;
+      g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore();
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+function bumpDailyRound(at) {
+  const k = dayKey(at ? new Date(at) : new Date());
+  const cur = daily[k] || { reps:0, rounds:0 };
+  cur.rounds = (cur.rounds || 0) + 1;
+  daily[k] = cur;
+  saveDaily();
+}
+
+const dailyReps = (k) => { const d = daily[k]; return d && Number.isFinite(d.reps) ? d.reps : 0; };
+
+/* 本週：以週一為一週起點 */
+function weekStart(d) {
+  const x = new Date(d || new Date());
+  x.setHours(0,0,0,0);
+  const wd = (x.getDay() + 6) % 7; // 週一=0
+  x.setDate(x.getDate() - wd);
+  return x;
+}
+function weekDays(base) {
+  const s = weekStart(base), out = [];
+  for (let i = 0; i < 7; i++) { const d = new Date(s); d.setDate(s.getDate() + i); out.push(d); }
+  return out;
+}
+function weekTotal(base) {
+  return weekDays(base).reduce((sum, d) => sum + dailyReps(dayKey(d)), 0);
+}
+/* 連續達標天數（以每日目標計算，往回數到未達標為止；今天未達標不扣分） */
+function streakDays(goal) {
+  const g = goal > 0 ? goal : 1;
+  let n = 0;
+  const t = new Date(); t.setHours(0,0,0,0);
+  for (let i = 0; i < 400; i++) {
+    const d = new Date(t); d.setDate(t.getDate() - i);
+    const r = dailyReps(dayKey(d));
+    if (r >= g) n++;
+    else if (i === 0) continue; // 今天還沒達標不算中斷
+    else break;
+  }
+  return n;
+}
+
+function renderDailyStats() {
+  const today = dailyReps(dayKey());
+  const wk = weekTotal();
+  const g = Number(S.weekGoal) > 0 ? Number(S.weekGoal) : 30;
+  const setNum = (id, v, unit) => {
+    const el = $(id);
+    if (!el) return;
+    const html = String(v) + "<small>" + unit + "</small>";
+    if (el._html !== html) { el.innerHTML = html; el._html = html; }
+  };
+  setNum("stToday", today, "次");
+  setNum("stWeek", wk, "次");
+  setNum("stStreak", streakDays(g), "天");
+
+  const note = $("stTodayNote");
+  if (note) {
+    const remain = Math.max(0, g - today);
+    note.textContent = remain > 0
+      ? "今日已完成 " + today + " 次，距離每日目標 " + g + " 次還差 " + remain + " 次。完成次數以「屈曲 → 伸展 → 回位」的完整計數累計，資料存在這台裝置。"
+      : "今日已完成 " + today + " 次，達成每日目標 " + g + " 次。資料存在這台裝置。";
+  }
+
+  // 最近 14 天
+  const wrap = $("recentDays");
+  if (wrap) {
+    const rows = [];
+    const t = new Date(); t.setHours(0,0,0,0);
+    let max = 1;
+    for (let i = 0; i < 14; i++) {
+      const d = new Date(t); d.setDate(t.getDate() - i);
+      max = Math.max(max, dailyReps(dayKey(d)));
+    }
+    for (let i = 0; i < 14; i++) {
+      const d = new Date(t); d.setDate(t.getDate() - i);
+      const k = dayKey(d), r = dailyReps(k);
+      const lbl = (d.getMonth()+1) + "/" + d.getDate() + (i === 0 ? " 今天" : " " + "日一二三四五六"[d.getDay()]);
+      rows.push('<div class="dayrow' + (i === 0 ? " today" : "") + '">' +
+        '<span class="d">' + lbl + '</span>' +
+        '<span class="bar"><i style="width:' + Math.round(r / max * 100) + '%"></i></span>' +
+        '<span class="n">' + r + '</span></div>');
+    }
+    wrap.innerHTML = rows.join("");
+  }
+}
+
+/* ============================================================
+   鼓勵音效引擎
+   ============================================================ */
+const CHEER_PRESETS = {
+  chime: { notes:[[784,0,.10],[1046.5,.09,.22]], type:"sine", gain:1 },
+  ding:  { notes:[[1318.5,0,.26]], type:"sine", gain:1 },
+  rise:  { notes:[[523.25,0,.10],[659.25,.085,.10],[783.99,.17,.20]], type:"triangle", gain:.85 },
+  pop:   { notes:[[300,0,.055],[600,.045,.09]], type:"sine", gain:1.1 },
+  bell:  { notes:[[880,0,.55],[1320,.02,.38]], type:"sine", gain:.7 }
+};
+const CHEER_WORDS = ["很好，繼續保持！", "做得真好！", "太棒了，你好厲害！", "漂亮，就是這樣！",
+  "非常穩定，加油！", "很好，再一下下！", "你做得很好喔！", "真棒，繼續加油！",
+  "你是最棒的，加油！", "很好很好，繼續來！", "做得這麼好，真佩服你！", "加油，你一定可以的！",
+  "不用緊張，慢慢來！", "一下一下，很有力量！", "動作很標準喔！", "好認真，給你一個讚！",
+  "身體會越來越有力量！", "堅持下去，一定會成功！"];
+/* 台語（漢字書寫）；可請母語者再潤飾 */
+const CHEER_TW = ["足讚，繼續保持！", "做甲真好！", "有影真厲害！", "就是按呢，足媠！",
+  "真穩定，加油！", "足讚，閣一下仔！", "你做甲誠好喔！", "真讚，繼續加油！",
+  "你尚讚，加油！", "好勢好勢，繼續來！", "做甲遮爾好，真佩服！", "加油，你會使的！",
+  "毋免驚，慢慢仔來！", "一下一下，真有力！", "動作真標準喔！", "足拍拚，予你一个讚！",
+  "身體會愈來愈勇健！", "堅持落去，一定會成功！"];
+const MSG = {
+  first:  { zh:a => "第一組開始，目標" + a.target + "次，加油！", tw:a => "第一組開始，目標" + a.target + "下，加油！" },
+  setDone:{ zh:a => "第" + a.k + "組完成，太棒了！還剩" + a.left + "組，先好好休息一下。", tw:a => "第" + a.k + "組做完矣，足讚！閣" + a.left + "組，先歇一下。" },
+  allDone:{ zh:a => "全部" + a.total + "組都完成了，你真的太厲害了，辛苦了！", tw:a => a.total + "組攏做完矣，你有影真厲害，辛苦矣！" },
+  restOver:{ zh:() => "休息時間到了，準備好就按繼續運動喔！", tw:() => "歇夠矣，準備好就按繼續運動喔！" },
+  resume: { zh:a => "開始第" + a.n + "組，加油！", tw:a => "開始第" + a.n + "組，加油！" },
+  goal:   { zh:() => "恭喜你！完成今日目標，真的太厲害了！", tw:() => "恭喜你！今仔日的目標達成矣，有影真厲害！" },
+  sumHit: { zh:() => "今天的目標達成了，你就是今天的冠軍，太厲害了！", tw:() => "今仔日的目標達成矣，你就是今仔日的冠軍，足讚！" },
+  sumDone:{ zh:a => "今天辛苦了，你完成了" + a.today + "次，繼續加油！", tw:a => "今仔日辛苦矣，你做了" + a.today + "下，繼續加油！" }
+};
+const msg = (k, a) => MSG[k][S.voiceLang === "tw" ? "tw" : "zh"](a || {});
+let lastCheerIdx = -1;
+
+/* 中文女聲：優先挑 zh-TW 的女性語音，找不到再退而求其次 */
+let zhVoice = null;
+function pickZhVoice() {
+  if (!window.speechSynthesis) return null;
+  const vs = speechSynthesis.getVoices().filter(v => /^zh/i.test(String(v.lang).replace("_", "-")));
+  if (!vs.length) return null;
+  const male = /zhiwei|danny|kangkang|yunjian|yunxi|yunyang|yunhao|\bmale\b|男/i;
+  const fem = /mei-?jia|ting-?ting|sin-?ji|yating|hsiao|hanhan|xiaoxiao|xiaoyi|xiaobei|female|女|google/i;
+  const score = v => {
+    const l = String(v.lang).replace("_", "-").toLowerCase();
+    let sc = l === "zh-tw" ? 4 : (l === "zh-cn" ? 1 : 0);
+    if (male.test(v.name)) sc -= 10;
+    if (fem.test(v.name)) sc += 5;
+    return sc;
+  };
+  vs.sort((a, b) => score(b) - score(a));
+  return vs[0];
+}
+let twVoice = null;
+function pickTwVoice() {
+  if (!window.speechSynthesis) return null;
+  return speechSynthesis.getVoices().find(v => /^(nan|zh-min-nan)/i.test(String(v.lang).replace("_", "-")) ||
+    /台語|閩南|台灣話|taiwanese|hokkien/i.test(v.name)) || null;
+}
+function activeVoice() {
+  if (S.voiceLang === "tw") { if (!twVoice) twVoice = pickTwVoice(); if (twVoice) return twVoice; }
+  if (!zhVoice) zhVoice = pickZhVoice();
+  return zhVoice;
+}
+function speakZh(text, opts) {
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return false;
+  const vol = clamp((S.cheerVol || 0) / 100, 0, 1);
+  if (vol <= 0) return false;
+  try {
+    const v = activeVoice();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = v ? v.lang : "zh-TW";
+    if (v) u.voice = v;
+    u.pitch = 1.2; u.rate = (opts && opts.rate) || 1.05; u.volume = vol;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+    return true;
+  } catch (e) { return false; }
+}
+function say(text) { if (S.cheerSpeak !== false) speakZh(text, { rate:1 }); }
+function nextCheerText(count) {
+  const tw = S.voiceLang === "tw", list = tw ? CHEER_TW : CHEER_WORDS;
+  let i;
+  do { i = Math.floor(Math.random() * list.length); } while (i === lastCheerIdx && list.length > 1);
+  lastCheerIdx = i; cheerWordIdx++;
+  const w = list[i];
+  return (count > 0 && count % 5 === 0) ? (tw ? "已經做" + count + "下矣，" : "已經完成" + count + "次，") + w : w;
+}
+
+let cheerAudio = null;      // 使用者上傳的自訂音效（object URL）
+let cheerAudioMeta = null;  // { name, size, type }
+let cheerEl = null;         // HTMLAudioElement 重用
+let cheerBusy = false;
+let cheerWordIdx = 0;
+
+function cheerAllowed() {
+  if (!S.cheerOn) return false;
+  if (blindNow()) return false;   // 盲測不洩漏計數
+  return true;
+}
+
+function loadCheerMeta() {
+  try {
+    const m = lsGet(K_CHEER, null);
+    if (m && typeof m === "object" && m.name) cheerAudioMeta = m;
+  } catch (e) { cheerAudioMeta = null; }
+}
+
+/* 讀取 IndexedDB 中的自訂音效（localStorage 容量不足，改用 IDB） */
+const IDB_NAME = "kneeStudyAudio", IDB_STORE = "sounds";
+function idbOpen() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) { rej(new Error("此瀏覽器不支援音效儲存")); return; }
+    const rq = indexedDB.open(IDB_NAME, 1);
+    rq.onupgradeneeded = () => { const db = rq.result; if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE); };
+    rq.onsuccess = () => res(rq.result);
+    rq.onerror = () => rej(rq.error || new Error("無法開啟音效儲存"));
+  });
+}
+async function idbPut(key, val) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).put(val, key);
+    tx.oncomplete = () => { db.close(); res(); };
+    tx.onerror = () => { db.close(); rej(tx.error); };
+  });
+}
+async function idbGet(key) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(IDB_STORE, "readonly");
+    const rq = tx.objectStore(IDB_STORE).get(key);
+    rq.onsuccess = () => { const v = rq.result; db.close(); res(v); };
+    rq.onerror = () => { db.close(); rej(rq.error); };
+  });
+}
+async function idbDel(key) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).delete(key);
+    tx.oncomplete = () => { db.close(); res(); };
+    tx.onerror = () => { db.close(); rej(tx.error); };
+  });
+}
+
+async function restoreCheerAudio() {
+  if (!cheerAudioMeta) return;
+  try {
+    const blob = await idbGet("cheer");
+    if (blob) setCheerAudioUrl(URL.createObjectURL(blob), cheerAudioMeta);
+  } catch (e) { /* 靜默：沒有自訂音效時用預設 */ }
+}
+
+function setCheerAudioUrl(url, meta) {
+  if (cheerAudio) { try { URL.revokeObjectURL(cheerAudio); } catch (e) {} }
+  cheerAudio = url;
+  cheerEl = null; // 下次播放時重建
+  if (meta) { cheerAudioMeta = meta; lsSet(K_CHEER, meta); }
+}
+
+async function saveCheerFile(file) {
+  const msg = $("cheerFileMsg");
+  if (!file) return;
+  if (!/^audio\//.test(file.type) && !/\.(mp3|wav|ogg|m4a|aac|webm)$/i.test(file.name)) {
+    if (msg) msg.textContent = "請選擇音訊檔（mp3／wav／ogg／m4a）。";
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    if (msg) msg.textContent = "檔案過大（" + (file.size/1048576).toFixed(1) + " MB）。請選 5 MB 以內的音訊檔。";
+    return;
+  }
+  const meta = { name:file.name, size:file.size, type:file.type || "" };
+  try {
+    await idbPut("cheer", file);
+    setCheerAudioUrl(URL.createObjectURL(file), meta);
+    S.cheerPreset = "custom"; saveSet(); syncCheerUI();
+    if (msg) { msg.textContent = "已儲存自訂音效：" + file.name; msg.classList.add("good"); }
+  } catch (e) {
+    if (msg) { msg.textContent = "儲存失敗：" + e.message + "（仍可使用本次自訂音效，但重新整理後會消失）"; msg.classList.remove("good"); }
+    setCheerAudioUrl(URL.createObjectURL(file), meta);
+    S.cheerPreset = "custom"; saveSet(); syncCheerUI();
+  }
+}
+
+async function clearCheerFile() {
+  try { await idbDel("cheer"); } catch (e) {}
+  if (cheerAudio) { try { URL.revokeObjectURL(cheerAudio); } catch (e) {} }
+  cheerAudio = null; cheerAudioMeta = null; cheerEl = null;
+  lsSet(K_CHEER, null);
+  S.cheerPreset = "chime"; saveSet(); syncCheerUI();
+  const msg = $("cheerFileMsg");
+  if (msg) { msg.textContent = "已移除自訂音效，改回預設鈴聲。"; msg.classList.add("good"); }
+}
+
+/* 預設音效以 Web Audio 合成：不需外部檔案、可即時調整音量 */
+function playCheerSynth(name) {
+  if (!actx) return false;
+  const p = CHEER_PRESETS[name] || CHEER_PRESETS.chime;
+  const vol = clamp((S.cheerVol || 0) / 100, 0, 1);
+  if (vol <= 0) return false;
+  try {
+    const base = actx.currentTime + 0.01;
+    for (const n of p.notes) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = p.type;
+      o.frequency.value = n[0];
+      const t0 = base + n[1];
+      const dur = n[2];
+      const peak = 0.22 * p.gain * vol;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t0 + Math.min(0.02, dur * 0.3));
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(actx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    }
+    return true;
+  } catch (e) { return false; }
+}
+
+function playCheerAudio() {
+  if (!cheerAudio) return false;
+  try {
+    if (!cheerEl) {
+      cheerEl = new Audio(cheerAudio);
+      cheerEl.preload = "auto";
+      cheerEl.addEventListener("error", () => { cheerEl = null; });
+    }
+    cheerEl.volume = clamp((S.cheerVol || 0) / 100, 0, 1);
+    cheerEl.currentTime = 0;
+    const pr = cheerEl.play();
+    if (pr && pr.catch) pr.catch(() => {});
+    return true;
+  } catch (e) { return false; }
+}
+
+/* 唯一入口：完成一次就呼叫 */
+function cheerOnce(opts) {
+  const o = opts || {};
+  if (!o.force && !cheerAllowed()) return;
+  unlockAudio();
+  if (S.cheerPreset === "custom" && cheerAudio) {
+    if (!playCheerAudio()) playCheerSynth("chime");
+  } else {
+    playCheerSynth(S.cheerPreset === "custom" ? "chime" : S.cheerPreset);
+  }
+  const text = nextCheerText(o.count || 0);
+  if (S.cheerVisual && !blindNow()) showCheerFx(text);
+  if (S.cheerSpeak !== false) speakZh(text);
+  if (navigator.vibrate) { try { navigator.vibrate([18, 40, 18]); } catch (e) {} }
+}
+
+function showCheerFx(text) {
+  const el = $("cheerFx");
+  if (!el) return;
+  el.textContent = text;
+  el.classList.remove("go");
+  void el.offsetWidth; // 重新觸發動畫
+  el.classList.add("go");
+  const reps = document.querySelector(".repsbox .reps");
+  if (reps) { reps.classList.remove("pulse"); void reps.offsetWidth; reps.classList.add("pulse"); }
+}
+
+function syncCheerUI() {
+  const on = $("cheerOn"), vis = $("cheerVisual"), sel = $("cheerPreset"), vol = $("cheerVol"), volV = $("cheerVolV");
+  if (on) on.checked = !!S.cheerOn;
+  if (vis) vis.checked = !!S.cheerVisual;
+  const sp = $("cheerSpeak"); if (sp) sp.checked = S.cheerSpeak !== false;
+  const gf = $("goalFxOn"); if (gf) gf.checked = S.goalFx !== false;
+  const gs = $("goalSet"); if (gs) gs.value = S.weekGoal;
+  const vi = $("cheerVoiceInfo");
+  if (vi) {
+    if (!window.speechSynthesis) vi.textContent = "此瀏覽器不支援語音朗讀，只會有音效與文字。";
+    else {
+      const v = activeVoice();
+      if (S.voiceLang === "tw" && !twVoice)
+        vi.textContent = "此裝置沒有台語語音：台語字句會改用" + (v ? "中文語音（" + v.name + "）" : "系統語音") + "唸出，發音會接近國語；畫面文字仍是台語。";
+      else
+        vi.textContent = v ? "目前語音：" + v.name + "（" + v.lang + "）" : "尚未找到中文語音；請在手機／電腦的系統設定安裝中文（台灣）語音。";
+    }
+  }
+  if (sel) sel.value = S.cheerPreset || "chime";
+  if (vol) vol.value = S.cheerVol;
+  if (volV) volV.textContent = S.cheerVol;
+  const box = $("cheerCustomBox");
+  if (box) box.hidden = S.cheerPreset !== "custom";
+  const info = $("cheerFileInfo");
+  if (info) {
+    info.textContent = cheerAudioMeta
+      ? "目前自訂音效：" + cheerAudioMeta.name + "（" + (cheerAudioMeta.size/1024).toFixed(0) + " KB）"
+      : "尚未上傳自訂音效；選擇「自訂音效」後上傳檔案即可使用。";
+  }
+  const tr = $("cheerTestRow");
+  if (tr) tr.hidden = S.cheerPreset === "custom";
+}
+
+let landmarker = null, loadedModel = null, delegateUsed = "", mpMod = null;
+let stream = null, facing = "environment", source = "live";
+let running = false, lastTs = 0, fileBase = 0, sm = null, curLeg = "L", lastTl = 0, loopId = 0;
+let calMsg = "", poseMsg = "", flashMsg = "", lastBanner = null, cal = null, actx = null, wakeLock = null, cdH = null;
+let camInfo = { w:0, h:0, fps:0 }, fileObjUrl = null, fileMeta = null;
+let fpsT = performance.now(), fpsN = 0, fps = 0;
+let pending = null, lastSaved = null, restH = null, timerH = null;
+let recorder = null, recCv = null, rctx = null, recChunks = [], recBlob = null, recOffset = 0;
+
+const cfgNow = () => ({ flex:P.flex, ext:P.ext, debounce:SENS[P.sensitivity].debounce, minCycle:P.minCycle });
+const rc = createCycleCounter(cfgNow);
+const loss = createLossTracker(LOSS_MIN_MS);
+const trace = { t:[], a:[] };
+const test = { active:false, pending:false, kind:"formal", src:"live", t0:0, startLocal:"", sessionId:"", meta:null,
+  frames:0, okFrames:0, lines:[], series:{ t:[], a:[] }, taps:[], procMs:[], latMs:[], visSum:[0,0,0], visN:0,
+  endedAt:0, reason:"", w:0, h:0 };
+
+/* ============================================================
+   音效與提示
+   ============================================================ */
+function beep(freq, sec) {
+  if (!actx) return;
+  try {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = freq; g.gain.value = 0.12;
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + sec);
+  } catch (e) {}
+}
+function unlockAudio() {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+  } catch (e) {}
+}
+function renderBanner() {
+  const msg = calMsg || poseMsg || flashMsg;
+  if (msg === lastBanner) return;
+  lastBanner = msg;
+  const b = $("banner");
+  b.textContent = msg;
+  b.classList.toggle("warn", !!poseMsg && !calMsg);
+}
+const setPoseMsg = m => { poseMsg = m; renderBanner(); };
+function flash(m, ms) {
+  flashMsg = m; renderBanner();
+  setTimeout(() => { if (flashMsg === m) { flashMsg = ""; renderBanner(); } }, ms || 4000);
+}
+const PHASE_TXT = { wait:"等待起始屈曲", start:"屈曲範圍", rise:"伸展中", ext:"已達伸展", ret:"回位中" };
+const blindNow = () => test.active && test.kind === "formal" && blindOn();
+
+/* ============================================================
+   介面同步
+   ============================================================ */
+const PARAM_IDS = [["p_flex","flex"],["p_ext","ext"],["p_cyc","minCycle"],["p_pair","pair"],["p_ratio","critRatio"],["p_gap","critGap"],["p_smooth","smooth"]];
+
+function syncParams() {
+  for (const pair of PARAM_IDS) {
+    const el = $(pair[0]);
+    el.value = P[pair[1]];
+    $(pair[0] + "V").textContent = P[pair[1]];
+    el.disabled = L.locked;
+  }
+  const pf = clamp(P.flex, 0, 180) / 180 * 100;
+  const pe = clamp(P.ext, 0, 180) / 180 * 100;
+  $("arcFlex").setAttribute("stroke-dasharray", pf + " 100");
+  $("arcExt").setAttribute("stroke-dasharray", (100 - pe) + " 100");
+  $("arcExt").setAttribute("stroke-dashoffset", String(-pe));
+  $("arcHint").textContent = "屈曲 ≤ " + P.flex + "° / 伸展 ≥ " + P.ext + "°";
+
+  // 預設／靈敏度分段按鈕狀態
+  document.querySelectorAll("#presetSeg button").forEach(b => {
+    const pr = PRESETS[b.dataset.preset];
+    b.setAttribute("aria-pressed", String(!!pr && pr.flex === P.flex && pr.ext === P.ext));
+  });
+  document.querySelectorAll("#sensSeg button").forEach(b => {
+    b.setAttribute("aria-pressed", String(b.dataset.sens === P.sensitivity));
+  });
+  $("sumRange").textContent = P.flex + "° / " + P.ext + "°";
+  $("sumSens").textContent = SENS[P.sensitivity].label;
+  $("sumTarget").textContent = S.target + " 次" + (S.sets >= 2 ? " × " + S.sets + " 組" : "");
+}
+
+function syncFields() {
+  ["pid","side","session","round","target","obs1","obs2","pre","cap","camDist","camHeight","light","model","rot","res","rest","maskEdge","maskPct","calSec","incl","videoId","sets","setRest","voiceLang","mode","phase","ruleVer"]
+    .forEach(id => { const el = $(id); if (el) el.value = S[id]; });
+  $("blind").checked = S.blind;
+  $("recOn").checked = S.recOn;
+  $("beep").checked = S.beep;
+  $("maskPctV").textContent = S.maskPct;
+  $("repsOf").textContent = " / " + S.target;
+  const wg = $("weekGoal"); if (wg) wg.value = S.weekGoal;
+  syncCheerUI();
+}
+
+function renderChecks() {
+  $("checks").innerHTML = CHECK_ITEMS.map((t, i) =>
+    '<label class="check"><input type="checkbox" data-ck="' + i + '"' + (S.checks[i] ? " checked" : "") + '><span>' + t + '</span></label>'
+  ).join("");
+}
+
+function bindFields() {
+  const text = ["pid","obs1","obs2","pre","camDist","camHeight","light","videoId"];
+  const sel = ["side","model","rot","res","maskEdge","incl","voiceLang","mode","phase","ruleVer"];
+  const num = ["session","round","target","cap","rest","calSec","maskPct","sets","setRest"];
+
+  text.forEach(id => $(id).addEventListener("input", e => { S[id] = e.target.value; saveSet(); refresh(); }));
+  sel.forEach(id => $(id).addEventListener("change", e => {
+    S[id] = (id === "rot") ? Number(e.target.value) : e.target.value;
+    saveSet();
+    if (id === "rot") sm = null;
+    if (id === "incl") renderStats();
+    if (id === "model" && landmarker) loadModel(S.model).catch(err => setPoseMsg("模型載入失敗：" + err.message));
+    if (id === "side") { sm = null; curLeg = S.side || curLeg; }
+    if (id === "voiceLang") { syncCheerUI(); unlockAudio(); say(nextCheerText(0)); }
+    refresh();
+  }));
+  num.forEach(id => $(id).addEventListener("input", e => {
+    S[id] = Number(e.target.value);
+    if (id === "maskPct") $("maskPctV").textContent = S.maskPct;
+    if (id === "target") $("repsOf").textContent = " / " + S.target;
+    if (id === "session" && S.session !== S.checkSession) {
+      S.checks = CHECK_ITEMS.map(() => false); S.checkSession = S.session; renderChecks();
+    }
+    saveSet(); refresh();
+  }));
+  $("blind").addEventListener("change", e => { S.blind = e.target.checked; saveSet(); });
+  $("recOn").addEventListener("change", e => { S.recOn = e.target.checked; saveSet(); });
+  $("beep").addEventListener("change", e => { S.beep = e.target.checked; saveSet(); });
+
+  /* ── 鼓勵音效設定 ── */
+  $("cheerOn").addEventListener("change", e => { S.cheerOn = e.target.checked; saveSet(); });
+  $("cheerVisual").addEventListener("change", e => { S.cheerVisual = e.target.checked; saveSet(); });
+  $("cheerPreset").addEventListener("change", e => {
+    S.cheerPreset = e.target.value; saveSet(); syncCheerUI();
+    if (S.cheerPreset !== "custom") cheerOnce({ force:true });
+  });
+  $("cheerVol").addEventListener("input", e => {
+    S.cheerVol = Number(e.target.value);
+    $("cheerVolV").textContent = S.cheerVol;
+    saveSet();
+  });
+  $("cheerVol").addEventListener("change", () => cheerOnce({ force:true }));
+  $("cheerSpeak").addEventListener("change", e => {
+    S.cheerSpeak = e.target.checked; saveSet();
+    if (S.cheerSpeak) { unlockAudio(); say(nextCheerText(0)); }
+  });
+  $("goalFxOn").addEventListener("change", e => { S.goalFx = e.target.checked; saveSet(); });
+  $("goalSet").addEventListener("input", e => {
+    S.weekGoal = Math.max(1, Number(e.target.value) || 1);
+    const wg = $("weekGoal"); if (wg) wg.value = S.weekGoal;
+    saveSet(); renderDailyStats();
+  });
+  $("btnGoalTest").addEventListener("click", () => { unlockAudio(); celebrateGoal(goalOf(), goalOf()); });
+  $("goalClose").addEventListener("click", closeGoal);
+  $("sumClose").addEventListener("click", closeSummary);
+  $("sumFx").addEventListener("click", e => { if (e.target.id === "sumFx") closeSummary(); });
+  $("goalFx").addEventListener("click", e => { if (e.target.id === "goalFx") closeGoal(); });
+  $("cheerFile").addEventListener("change", e => saveCheerFile(e.target.files[0]));
+  $("btnCheerTest").addEventListener("click", () => cheerOnce({ force:true }));
+  $("btnCheerTest2").addEventListener("click", () => cheerOnce({ force:true }));
+  $("btnCheerClear").addEventListener("click", clearCheerFile);
+
+  /* ── 每日統計 ── */
+  $("weekGoal").addEventListener("input", e => {
+    S.weekGoal = Math.max(1, Number(e.target.value) || 1);
+    const gs = $("goalSet"); if (gs) gs.value = S.weekGoal;
+    saveSet(); renderDailyStats();
+  });
+  $("btnWeekReport").addEventListener("click", showWeekReport);
+  $("btnWeekCsv").addEventListener("click", exportWeekCsv);
+  $("btnWeekPrint").addEventListener("click", () => window.print());
+  $("btnStatsCsv").addEventListener("click", exportDailyCsv);
+  $("btnStatsClear").addEventListener("click", clearDaily);
+  $("checks").addEventListener("change", e => {
+    const i = e.target.dataset && e.target.dataset.ck;
+    if (i != null) { S.checks[Number(i)] = e.target.checked; S.checkSession = S.session; saveSet(); refresh(); }
+  });
+
+  // 門檻滑桿
+  ["p_flex","p_ext"].forEach(id => $(id).addEventListener("input", e => {
+    if (L.locked) return;
+    const k = id === "p_flex" ? "flex" : "ext";
+    P[k] = Number(e.target.value);
+    if (P.ext < P.flex + 10) {
+      if (k === "flex") P.ext = Math.min(180, P.flex + 10);
+      else P.flex = Math.max(30, P.ext - 10);
+    }
+    S.calMethod = "manual";
+    syncParams(); saveSet();
+  }));
+  // 進階滑桿
+  ["p_cyc","p_pair","p_ratio","p_gap","p_smooth"].forEach(id => $(id).addEventListener("input", e => {
+    if (L.locked) return;
+    const k = PARAM_IDS.find(x => x[0] === id)[1];
+    P[k] = Number(e.target.value);
+    syncParams(); saveSet();
+  }));
+
+  document.querySelectorAll("#presetSeg button").forEach(b => b.addEventListener("click", () => {
+    if (L.locked) return;
+    const pr = PRESETS[b.dataset.preset];
+    if (!pr) return;
+    P.flex = pr.flex; P.ext = pr.ext; S.preset = b.dataset.preset; S.calMethod = "preset";
+    syncParams(); saveSet(); refresh();
+  }));
+  document.querySelectorAll("#sensSeg button").forEach(b => b.addEventListener("click", () => {
+    if (L.locked) return;
+    P.sensitivity = b.dataset.sens;
+    syncParams(); saveSet();
+  }));
+  $("btnResetAdv").addEventListener("click", () => {
+    if (L.locked) return;
+    Object.assign(P, ADV_DEFAULTS); syncParams(); saveSet();
+    flash("進階參數已還原預設。", 3000);
+  });
+}
+
+function showTab(name) {
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+  document.querySelectorAll(".panel").forEach(p => { p.hidden = p.id !== "tab-" + name; });
+  if (name === "rec") {
+    renderRounds(); renderStats(); renderSession();
+    if (pending) drawRoundChart(false); else if (lastSaved) drawRoundChart(true);
+  }
+  if (name === "stats") {
+    renderDailyStats();
+    if (!$("weekBox").hidden) showWeekReport();
+  }
+}
+
+function gateIssues(isFile) {
+  const out = [];
+  if (!running) out.push(isFile ? "請先載入影片" : "請先開啟鏡頭");
+  if (!L.locked && S.phase !== "pre") out.push("計數規則尚未鎖定（① 模型與校正）");
+  if (!S.pid.trim()) out.push("尚未填研究代碼");
+  if (S.side !== "L" && S.side !== "R") out.push("請選擇動作側別");
+  if (!isFile && (CHECK_ITEMS.some((_, i) => !S.checks[i]) || S.checkSession !== S.session)) out.push("本時段開始前檢核未完成");
+  if (isFile && !(S.videoId || (fileMeta && fileMeta.name))) out.push("請填影片代碼");
+  if (pending) out.push("上一回合尚未儲存或捨棄（③）");
+  if (test.active || test.pending) out.push("測試進行中");
+  return out;
+}
+
+function refresh() {
+  const live = source === "live";
+  const gi = gateIssues(false);
+  const gateEl = $("gate");
+  gateEl.textContent = gi.length ? "尚不能開始：" + gi.join("；") : "";
+  gateEl.classList.remove("good");
+  $("btnFormal").disabled = (live ? gi.length > 0 : true) && !test.pending;
+  $("btnFormal").textContent = test.pending ? "取消倒數" : "開始正式回合（倒數 3 秒）";
+
+  const vi = gateIssues(true).filter(x => !x.startsWith("計數規則尚未鎖定"));
+  $("btnVStart").disabled = source !== "file" || vi.length > 0;
+  $("btnVStart").textContent = (L.locked || S.phase === "pre") ? "從頭開始分析" : "從頭試分析（未鎖定，不存檔）";
+  $("btnVPause").disabled = !(source === "file" && test.active);
+  $("btnCal").disabled = !running || L.locked || test.active || test.pending || !!cal || !!pending;
+  $("btnPractice").disabled = !running || test.pending || !!pending || (test.active && test.kind !== "practice");
+  $("btnPractice").textContent = (test.active && test.kind === "practice") ? "停止試計次" : "試計次";
+  $("btnLock").disabled = L.locked && (test.active || test.pending || !!pending);
+  $("btnLock").textContent = L.locked ? "解除鎖定" : "鎖定規則";
+  $("btnLock").classList.toggle("primary", !L.locked);
+  $("btnSwitch").disabled = !running || source !== "live" || test.active || test.pending;
+  $("lockBadge").textContent = L.locked ? "規則已鎖定 " + (L.version || "") + " " + L.lockId : "規則未鎖定";
+  $("lockBadge").classList.toggle("on", L.locked);
+  $("lockBadge").classList.toggle("warn", !L.locked);
+  $("tapbar").classList.toggle("show", test.active && test.kind === "formal");
+  $("tapHint").hidden = !(test.active && test.kind === "formal");
+  $("btnStop").textContent = source === "file" ? "停止分析" : "停止回合";
+  $("recDot").style.display = (recorder && recorder.state === "recording") ? "block" : "none";
+  $("guide").style.display = running ? "none" : "flex";
+  $("blind").checked = blindOn(); $("blind").disabled = researchMode();
+  $("sets").disabled = researchMode(); $("setRest").disabled = researchMode();
+  $("ruleVer").disabled = L.locked;
+  $("btnFeedback").disabled = !!pending || test.active || test.pending;
+  const mi = $("modeInfo");
+  mi.textContent = researchMode()
+    ? "研究模式（依研究計畫）：正式回合中一律盲測——隱藏 AI 次數、鼓勵音效與動作階段；每回合單組連續進行；不自動跳出成績畫面，時段結束後到「③」按「顯示成績回饋」。"
+    : "訓練模式：可使用鼓勵語音、分組休息與每日目標；此模式的資料不符合研究計畫的盲測要求，請勿用於正式驗證。";
+  mi.classList.toggle("good", researchMode());
+  renderLockInfo(); renderCount(); renderPhase(); syncParams(); renderSession();
+}
+
+function renderLockInfo() {
+  const el = $("lockInfo");
+  if (L.locked) {
+    const ul = L.history.filter(h => h.action === "unlock").length;
+    el.textContent = "已鎖定｜版本 " + (L.version || "—") + "｜ID " + L.lockId + "｜" + L.lockTime + "｜方式：" + L.method +
+      "｜屈曲 ≤ " + L.params.flex + "°、伸展 ≥ " + L.params.ext + "°｜曾解除鎖定 " + ul + " 次";
+    el.classList.add("good");
+  } else {
+    el.textContent = "尚未鎖定。正式回合與存檔分析都需要先鎖定。";
+    el.classList.remove("good");
+  }
+}
+
+function renderCount() {
+  const el = $("reps");
+  if (blindNow()) el.textContent = "•••";
+  else if (pending) el.textContent = "—";
+  else el.textContent = setsOn() ? Math.max(0, rc.count - test.setIdx * test.setTarget) : rc.count;
+  $("repsOf").textContent = " / " + (setsOn() ? test.setTarget : S.target);
+  $("tapCount").textContent = test.taps.length;
+  const sl = $("setLine");
+  if (sl) {
+    if (setsOn()) {
+      const k = test.setIdx, tot = test.totalSets;
+      sl.hidden = false;
+      sl.textContent = test.finished ? "全部 " + tot + " 組完成"
+        : (test.resting ? "第 " + k + " 組完成・休息中（還剩 " + (tot - k) + " 組）"
+          : "第 " + (k + 1) + " / " + tot + " 組・完成後還剩 " + (tot - k - 1) + " 組");
+    } else sl.hidden = true;
+  }
+}
+
+let phaseSpans = null;
+function renderPhase() {
+  const ph = (test.active && !blindNow()) ? rc.phase : "wait";
+  const order = ["start","ext","ret"];
+  const idx = order.indexOf(ph);
+  if (!phaseSpans) phaseSpans = Array.prototype.slice.call(document.querySelectorAll("#phaseBar span"));
+  for (let i = 0; i < phaseSpans.length; i++) {
+    const sp = phaseSpans[i];
+    const si = order.indexOf(sp.dataset.ph);
+    const on = si === idx;
+    if (sp._on !== on) { sp.classList.toggle("on", on); sp._on = on; }
+    const done = idx > si && idx >= 0 && si >= 0;
+    if (sp._done !== done) { sp.classList.toggle("done", done); sp._done = done; }
+  }
+  const label = test.active
+    ? (test.resting ? (test.finished ? "全部完成" : "組間休息") : (blindNow() ? "測試中（盲測）" : PHASE_TXT[ph]))
+    : (running ? "預覽中" : "尚未開始");
+  if (label !== lastPhaseLabel) { $("stateLabel").textContent = label; lastPhaseLabel = label; }
+}
+let lastPhaseLabel = "";
+
+function showAngle(a) {
+  const ok = a != null && Number.isFinite(a);
+  $("angle").textContent = ok ? Math.round(a) : "--";
+  const deg = ok ? clamp(a, 0, 180) : 0;
+  $("needle").setAttribute("transform", "rotate(" + (deg - 90) + " 100 106)");
+  // 角度數值弧：由左端起畫到目前角度
+  const pct = ok ? clamp(deg / 180 * 100, 0, 100) : 0;
+  $("arcVal").setAttribute("stroke-dasharray", pct + " 100");
+  $("romLive").textContent = Number.isFinite(rc.rom) ? Math.round(rc.rom) + "°" : "--";
+  $("peakLive").textContent = Number.isFinite(rc.peak) ? Math.round(rc.peak) + "°" : "--";
+}
+
+function showVis(v) {
+  const ids = ["H","K","A"];
+  v.forEach((x, i) => {
+    $("vis" + ids[i]).style.width = Math.round((x || 0) * 100) + "%";
+    $("vis" + ids[i] + "v").textContent = x ? x.toFixed(2) : "--";
+  });
+}
+
+function tickTimer() { $("timer").textContent = fmtTime(activeMs(lastTl) / 1000); }
+
+/* ============================================================
+   模型與鏡頭
+   ============================================================ */
+async function ensureMP() {
+  if (!mpMod) mpMod = await import(CDN + "/vision_bundle.mjs");
+  return mpMod;
+}
+async function loadModel(name) {
+  setPoseMsg("載入 AI 模型…（首次需連網下載，約數 MB）");
+  const mp = await ensureMP();
+  const fileset = await mp.FilesetResolver.forVisionTasks(WASM);
+  const make = delegate => mp.PoseLandmarker.createFromOptions(fileset, {
+    baseOptions: { modelAssetPath: MODELS[name], delegate },
+    runningMode: "VIDEO", numPoses: 1,
+    minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4
+  });
+  let next, del = "GPU";
+  try { next = await make("GPU"); }
+  catch (e) { next = await make("CPU"); del = "CPU"; }
+  if (landmarker) { try { landmarker.close(); } catch (e) {} }
+  landmarker = next; loadedModel = name; delegateUsed = del; lastTs = 0; fileBase = 0;
+  setPoseMsg(""); renderVer();
+}
+
+function layout() {
+  const W = video.videoWidth, H = video.videoHeight;
+  if (!W || !H) return;
+  cv.width = W; cv.height = H;
+  const st = $("stage");
+  st.style.aspectRatio = W + "/" + H;
+  st.style.maxWidth = "calc(62vh * " + (W / H) + ")";
+}
+
+async function startCam() {
+  if (!window.isSecureContext && location.protocol !== "file:") {
+    setPoseMsg("此網址不是 https，瀏覽器會封鎖鏡頭。"); return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setPoseMsg("此瀏覽器不支援鏡頭存取，請改用 Chrome。"); return;
+  }
+  $("btnCam").disabled = true;
+  try {
+    if (test.active) endTest("camera_changed");
+    stopStream(); releaseFile();
+    source = "live";
+    setPoseMsg("要求鏡頭權限中…");
+    const w = S.res === "1080" ? 1920 : 1280, h = S.res === "1080" ? 1080 : 720;
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: facing }, width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: 30 } },
+      audio: false
+    });
+    const st = stream.getVideoTracks()[0].getSettings();
+    camInfo = { w: st.width || 0, h: st.height || 0, fps: st.frameRate || 0 };
+    video.srcObject = stream;
+    await new Promise(res => {
+      if (video.readyState >= 1) res(); else video.onloadedmetadata = () => res();
+    });
+    await video.play();
+    layout();
+    if (!landmarker || loadedModel !== S.model) {
+      try { await loadModel(S.model); }
+      catch (e) { throw new Error("AI 模型載入失敗（需連網至 cdn.jsdelivr.net 與 storage.googleapis.com）：" + (e && (e.message || e.name))); }
+    }
+    try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+    setPoseMsg("");
+    running = true; startLoop();
+    $("btnCam").textContent = "關閉鏡頭";
+    $("vInfo").textContent = "";
+  } catch (err) {
+    const denied = err && (err.name === "NotAllowedError" || err.name === "SecurityError");
+    setPoseMsg(denied
+      ? "鏡頭被拒絕。請在瀏覽器網址列左側的設定允許使用相機，再重新整理。"
+      : "啟動失敗：" + (err && (err.message || err.name)));
+    stopStream();
+  } finally {
+    $("btnCam").disabled = false; refresh();
+  }
+}
+
+function stopStream() {
+  running = false; loopId++;
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  if (video.srcObject) video.srcObject = null;
+  if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+  try { ctx.clearRect(0, 0, cv.width, cv.height); } catch (e) {}
+}
+function releaseFile() {
+  if (fileObjUrl) { URL.revokeObjectURL(fileObjUrl); fileObjUrl = null; }
+  video.removeAttribute("src"); try { video.load(); } catch (e) {}
+  fileMeta = null;
+}
+function closeCam() {
+  if (test.pending) cancelCountdown();
+  if (test.active) endTest("camera_closed");
+  stopStream(); releaseFile(); sm = null;
+  showAngle(null); showVis([0,0,0]);
+  $("btnCam").textContent = "開啟鏡頭";
+  setPoseMsg("鏡頭已關閉。"); refresh();
+}
+
+/* ============================================================
+   取像與前處理
+   ============================================================ */
+const off = document.createElement("canvas");
+const octx = off.getContext("2d");
+
+function getInput(W, H) {
+  if (S.rot === 0) return { input: video, rw: W, rh: H };
+  if (off.width !== H || off.height !== W) { off.width = H; off.height = W; }
+  if (S.rot === 90) octx.setTransform(0, 1, -1, 0, H, 0);
+  else octx.setTransform(0, -1, 1, 0, 0, W);
+  octx.drawImage(video, 0, 0, W, H);
+  octx.setTransform(1, 0, 0, 1, 0, 0);
+  return { input: off, rw: H, rh: W };
+}
+function toSrc(l, rw, rh, W, H) {
+  const x = l.x * rw, y = l.y * rh;
+  if (S.rot === 0) return [x, y];
+  if (S.rot === 90) return [y, H - x];
+  return [W - y, x];
+}
+function pickLeg(pts) {
+  if (S.side === "L" || S.side === "R") { curLeg = S.side; return curLeg; }
+  const vis = k => Math.min.apply(null, LEGS[k].map(i => pts[i] ? pts[i].v : 0));
+  const other = curLeg === "L" ? "R" : "L";
+  if (vis(other) > vis(curLeg) + 0.15) curLeg = other;
+  return curLeg;
+}
+function startLoop() {
+  const id = ++loopId;
+  const useVfc = "requestVideoFrameCallback" in HTMLVideoElement.prototype;
+  let lastT = -1;
+  const onVF = (now, md) => {
+    if (id !== loopId) return;
+    try { processFrame(md); } catch (e) { console.error(e); }
+    video.requestVideoFrameCallback(onVF);
+  };
+  const onRAF = () => {
+    if (id !== loopId) return;
+    if (video.readyState >= 2 && video.currentTime !== lastT) {
+      lastT = video.currentTime;
+      try { processFrame(null); } catch (e) { console.error(e); }
+    }
+    requestAnimationFrame(onRAF);
+  };
+  if (useVfc) video.requestVideoFrameCallback(onVF); else requestAnimationFrame(onRAF);
+}
+function maskRect(W, H) {
+  const p = S.maskPct / 100;
+  switch (S.maskEdge) {
+    case "top": return [0, 0, W, H * p];
+    case "bottom": return [0, H * (1 - p), W, H * p];
+    case "left": return [0, 0, W * p, H];
+    case "right": return [W * (1 - p), 0, W * p, H];
+    default: return null;
+  }
+}
+function drawMask(c, W, H) {
+  const r = maskRect(W, H);
+  if (!r || S.maskPct <= 0) return;
+  c.fillStyle = "#000";
+  c.fillRect(r[0], r[1], r[2], r[3]);
+}
+
+/* ============================================================
+   逐幀處理
+   ============================================================ */
+function processFrame(md) {
+  const W = video.videoWidth, H = video.videoHeight;
+  if (!W || !landmarker) return;
+  if (cv.width !== W || cv.height !== H) layout();
+
+  const tA = performance.now();
+  const inp = getInput(W, H);
+  const mediaMs = source === "file" ? ((md && md.mediaTime != null) ? md.mediaTime : video.currentTime) * 1000 : 0;
+  let mpTs = source === "file" ? fileBase + mediaMs : tA;
+  if (mpTs <= lastTs) mpTs = lastTs + 1;
+  lastTs = mpTs;
+
+  const res = landmarker.detectForVideo(inp.input, mpTs);
+  const tB = performance.now();
+  const procMs = tB - tA;
+  const latMs = (source === "live" && md && md.captureTime != null) ? (tB - md.captureTime) : NaN;
+  const tl = source === "file" ? mediaMs : tA;
+  lastTl = tl;
+
+  fpsN++;
+  if (tB - fpsT > 1000) { fps = fpsN * 1000 / (tB - fpsT); fpsN = 0; fpsT = tB; $("fps").textContent = fps.toFixed(0) + " fps"; }
+  ctx.clearRect(0, 0, W, H);
+
+  if (test.active && !test.resting && test.kind === "formal" && source === "live" && S.cap > 0 && activeMs(tl) >= S.cap * 1000) {
+    endTest("cap", test.t0 + S.cap * 1000 + test.restMs);
+  }
+
+  const lm = res && res.landmarks && res.landmarks[0];
+  let ok = false, pts = null, leg = curLeg, h = null, k = null, a = null, vis = [0,0,0];
+  if (lm) {
+    pts = lm.map(l => {
+      const xy = toSrc(l, inp.rw, inp.rh, W, H);
+      return { x: xy[0], y: xy[1], v: l.visibility == null ? 0 : l.visibility };
+    });
+    leg = pickLeg(pts);
+    const idx = LEGS[leg];
+    h = pts[idx[0]]; k = pts[idx[1]]; a = pts[idx[2]];
+    vis = [h.v, k.v, a.v];
+    ok = Math.min(vis[0], vis[1], vis[2]) >= MIN_VIS;
+    if (ok) {
+      const raw = angleAt([h.x, h.y], [k.x, k.y], [a.x, a.y]);
+      if (Number.isFinite(raw)) { const al = P.smooth > 0 ? P.smooth : 0.5; sm = (sm == null) ? raw : sm * (1 - al) + raw * al; }
+    }
+  }
+  if (!lm) setPoseMsg("找不到人體。請確認下肢入鏡、光線足夠，或調整畫面旋轉。");
+  else if (!ok) setPoseMsg("看不清楚" + (leg === "L" ? "左" : "右") + "腿的髖、膝、踝。請調整擺位或清除遮蔽。");
+  else setPoseMsg("");
+  if (!ok) sm = null;
+
+  showAngle(sm); showVis(vis);
+  if (pts) drawPose(pts, leg, sm, ok, W, H);
+  drawMask(ctx, W, H);
+  if (recorder && recorder.state === "recording") { rctx.drawImage(video, 0, 0, W, H); drawMask(rctx, W, H); }
+
+  const angOut = ok ? sm : NaN;
+  if (cal) { if (ok) updateCal(sm, tl); }
+  if (test.active && !test.resting) {
+    test.frames++; test.w = W; test.h = H;
+    loss.update(tl, ok);
+    const ts = (tl - test.t0) / 1000;
+    test.series.t.push(ts); test.series.a.push(angOut);
+    test.procMs.push(procMs);
+    if (Number.isFinite(latMs)) test.latMs.push(latMs);
+    if (lm) { test.visSum[0] += vis[0]; test.visSum[1] += vis[1]; test.visSum[2] += vis[2]; test.visN++; }
+    if (ok) {
+      test.okFrames++;
+      const ev = rc.step(sm, tl, leg);
+      if (ev) { ev.latency = latMs; onAiEvent(ev); }
+    } else rc.interrupt();
+
+    test.lines.push([test.frames, fx(ts, 3), fx(angOut),
+      h ? fx(h.x) : "", h ? fx(h.y) : "", k ? fx(k.x) : "", k ? fx(k.y) : "", a ? fx(a.x) : "", a ? fx(a.y) : "",
+      lm ? vis[0].toFixed(2) : "", lm ? vis[1].toFixed(2) : "", lm ? vis[2].toFixed(2) : "",
+      ok ? 1 : 0, rc.phase, fx(procMs, 1), fx(latMs, 1)].join(","));
+    tickTimer();
+  }
+  renderPhase();
+  pushTrace(tl, angOut);
+  drawLive(tl);
+}
+
+function onAiEvent(ev) {
+  renderCount();
+  // 鼓勵音效：試計次與正式回合都給回饋，鼓勵個案繼續動作
+  cheerOnce({ count: rc.count });
+  // 每日完成統計只記「正式回合 × 即時鏡頭」，避免試計次與影片重播把數字墊高
+  if (test.kind === "formal" && test.src === "live") { addDaily(1); test.dailyAdded = (test.dailyAdded || 0) + 1; }
+  if (!blindNow()) checkSet();
+  if (blindNow() || test.resting) return;
+  if (S.beep) beep(880, 0.1);
+  if (navigator.vibrate) { try { navigator.vibrate(25); } catch (e) {} }
+  // 達到目標次數只提示、不自動結束：結束時點由治療師決定，避免影響收案資料。
+  if (test.kind === "formal" && S.target > 0 && rc.count === S.target && !setsOn()) {
+    beep(1180, 0.2);
+    flash("已達目標 " + S.target + " 次。請依個案狀況決定是否結束回合。", 7000);
+  }
+}
+
+/* ============================================================
+   繪圖
+   ============================================================ */
+function drawPose(pts, leg, ang, ok, W, H) {
+  const lw = Math.max(3, W / 320);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.lineWidth = lw * 0.7; ctx.strokeStyle = "rgba(255,255,255,.35)";
+  for (const b of BONES) {
+    const i = b[0], j = b[1];
+    if (!pts[i] || !pts[j] || pts[i].v < 0.3 || pts[j].v < 0.3) continue;
+    ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[j].x, pts[j].y); ctx.stroke();
+  }
+  const idx = LEGS[leg];
+  const h = pts[idx[0]], k = pts[idx[1]], a = pts[idx[2]];
+  if (!h || !k || !a) return;
+  const col = ok ? "#3cc3dc" : "#f0a15a";
+  ctx.strokeStyle = col; ctx.lineWidth = lw * 1.6;
+  ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(k.x, k.y); ctx.lineTo(a.x, a.y); ctx.stroke();
+  ctx.fillStyle = col;
+  for (const p of [h, k, a]) { ctx.beginPath(); ctx.arc(p.x, p.y, lw * 2.2, 0, Math.PI * 2); ctx.fill(); }
+
+  if (!ok || ang == null || !Number.isFinite(ang)) return;
+  const a1 = Math.atan2(h.y - k.y, h.x - k.x);
+  const a2 = Math.atan2(a.y - k.y, a.x - k.x);
+  let diff = a2 - a1;
+  while (diff > Math.PI) diff -= 2 * Math.PI;
+  while (diff <= -Math.PI) diff += 2 * Math.PI;
+  const r = Math.max(24, W / 16);
+  ctx.lineWidth = lw; ctx.strokeStyle = "#ffffff";
+  ctx.beginPath(); ctx.arc(k.x, k.y, r, a1, a1 + diff, diff < 0); ctx.stroke();
+
+  const u1 = [Math.cos(a1), Math.sin(a1)], u2 = [Math.cos(a2), Math.sin(a2)];
+  let bx = u1[0] + u2[0], by = u1[1] + u2[1];
+  const bl = Math.hypot(bx, by);
+  if (bl < 0.2) { bx = -u1[1]; by = u1[0]; } else { bx /= bl; by /= bl; }
+  const fs = Math.round(W / 26);
+  ctx.font = "700 " + fs + "px system-ui, sans-serif";
+  const txt = Math.round(ang) + "°";
+  const tw = ctx.measureText(txt).width;
+  let lx = k.x + bx * r * 1.9, ly = k.y + by * r * 1.9;
+  lx = clamp(lx, tw/2 + 10, W - tw/2 - 10);
+  ly = clamp(ly, fs, H - fs/2);
+  ctx.fillStyle = "rgba(8,18,22,.78)";
+  ctx.fillRect(lx - tw/2 - 8, ly - fs*0.85, tw + 16, fs*1.25);
+  ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  ctx.fillText(txt, lx, ly);
+}
+
+let COL = {};
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  const g = n => cs.getPropertyValue(n).trim();
+  COL = { ink:g("--ink"), mute:g("--mute"), line:g("--line"), accent:g("--accent"), warm:g("--warm"), panel:g("--panel") };
+}
+
+function drawChart(c, ts, as, o) {
+  const dpr = window.devicePixelRatio || 1;
+  const cw = c.clientWidth || 320, chh = c.clientHeight || 118;
+  if (c.width !== Math.round(cw*dpr) || c.height !== Math.round(chh*dpr)) {
+    c.width = Math.round(cw*dpr); c.height = Math.round(chh*dpr);
+  }
+  const g = c.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, cw, chh);
+
+  // 以迴圈求值域（避免大量資料展開造成堆疊爆掉）
+  let lo = o.flex, hi = o.ext;
+  for (let i = 0; i < as.length; i++) {
+    const v = as[i];
+    if (!Number.isFinite(v)) continue;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  const yMin = lo - 8, yMax = hi + 8;
+  const span = Math.max(1e-3, o.t1 - o.t0);
+  const X = t => 30 + (t - o.t0) / span * (cw - 38);
+  const Y = v => 6 + (1 - (v - yMin) / (yMax - yMin)) * (chh - 22);
+
+  g.font = "10px system-ui, sans-serif";
+  g.fillStyle = COL.mute; g.strokeStyle = COL.line; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(30, 6); g.lineTo(30, chh - 15); g.lineTo(cw - 4, chh - 15); g.stroke();
+
+  g.setLineDash([4, 3]);
+  for (const v of [o.flex, o.ext]) {
+    g.strokeStyle = COL.mute;
+    g.beginPath(); g.moveTo(30, Y(v)); g.lineTo(cw - 4, Y(v)); g.stroke();
+    g.fillStyle = COL.mute; g.fillText(String(Math.round(v)), 2, Y(v) + 3);
+  }
+  g.setLineDash([]);
+
+  g.strokeStyle = COL.accent; g.lineWidth = 1.7;
+  g.beginPath();
+  let pen = false;
+  for (let i = 0; i < ts.length; i++) {
+    if (ts[i] < o.t0 || ts[i] > o.t1) continue;
+    if (!Number.isFinite(as[i])) { pen = false; continue; }
+    const x = X(ts[i]), y = Y(as[i]);
+    if (!pen) { g.moveTo(x, y); pen = true; } else g.lineTo(x, y);
+  }
+  g.stroke();
+
+  g.fillStyle = COL.ink;
+  for (const t of (o.ai || [])) {
+    if (t < o.t0 || t > o.t1) continue;
+    const x = X(t);
+    g.beginPath(); g.moveTo(x - 4, chh - 15); g.lineTo(x + 4, chh - 15); g.lineTo(x, chh - 6); g.fill();
+  }
+  g.strokeStyle = COL.warm; g.lineWidth = 2;
+  for (const t of (o.man || [])) {
+    if (t < o.t0 || t > o.t1) continue;
+    const x = X(t);
+    g.beginPath(); g.moveTo(x, 6); g.lineTo(x, 17); g.stroke();
+  }
+  g.fillStyle = COL.mute;
+  g.fillText(o.t0.toFixed(0) + "s", 30, chh - 3);
+  g.fillText(o.t1.toFixed(0) + "s", cw - 30, chh - 3);
+}
+
+function pushTrace(tl, a) {
+  const t = tl / 1000;
+  trace.t.push(t); trace.a.push(a);
+  while (trace.t.length && trace.t[0] < t - 20) { trace.t.shift(); trace.a.shift(); }
+}
+let lastDrawn = 0;
+function drawLive(tl) {
+  const now = performance.now();
+  if (now - lastDrawn < 60) return;
+  lastDrawn = now;
+  const t1 = tl / 1000;
+  const aiT = [], manT = [];
+  if (test.active) {
+    if (!blindNow()) for (const e of rc.events) aiT.push(e.time + test.t0 / 1000);
+    if (test.kind === "formal") for (const m of test.taps) manT.push(m + test.t0 / 1000);
+  }
+  drawChart($("chartLive"), trace.t, trace.a, { t0:t1 - 20, t1, flex:P.flex, ext:P.ext, ai:aiT, man:manT });
+}
+function drawRoundChart(withAi) {
+  const src = pending || lastSaved;
+  if (!src || !src.series) return;
+  const ev = (src.aiEvents || []).map(e => e.time);
+  drawChart($("chartRound"), src.series.t, src.series.a, {
+    t0:0, t1:Math.max(1, src.durationS), flex:src.paramsAtTest.flex, ext:src.paramsAtTest.ext,
+    ai: withAi ? ev : [], man: src.tapTimes
+  });
+}
+
+/* ============================================================
+   校正
+   ============================================================ */
+function startCal() {
+  if (L.locked || test.active || test.pending || !running || cal) return;
+  cal = { t0:null, min:999, max:-1, secs:S.calSec };
+  calMsg = "校正中：請個案做 2～3 次膝伸展（屈曲 → 伸展 → 回位）";
+  renderBanner(); refresh();
+}
+function updateCal(a, tl) {
+  if (cal.t0 == null) cal.t0 = tl;
+  cal.min = Math.min(cal.min, a);
+  cal.max = Math.max(cal.max, a);
+  const left = Math.ceil(cal.secs - (tl - cal.t0) / 1000);
+  calMsg = "校正中：請個案做 2～3 次膝伸展（剩 " + Math.max(left, 0) + " 秒）";
+  renderBanner();
+  if (tl - cal.t0 >= cal.secs * 1000) finishCal();
+}
+function finishCal() {
+  const range = cal.max - cal.min;
+  calMsg = "";
+  if (range < 15) {
+    $("calInfo").textContent = "活動範圍只有 " + Math.max(range, 0).toFixed(0) + "°，不足以校正。請確認節點可見、個案確實做動作，或直接選預設值手動設定。";
+  } else {
+    P.flex = clamp(Math.round(cal.min + range * 0.35), 30, 170);
+    P.ext = clamp(Math.round(cal.max - range * 0.2), 60, 180);
+    if (P.ext < P.flex + 10) P.ext = Math.min(180, P.flex + 10);
+    S.calMethod = "calibration";
+    S.calInfo = { min:+cal.min.toFixed(1), max:+cal.max.toFixed(1), range:+range.toFixed(1), secs:cal.secs };
+    S.preset = "";
+    $("calInfo").textContent = "校正結果：觀察到 " + cal.min.toFixed(0) + "°～" + cal.max.toFixed(0) +
+      "°（範圍 " + range.toFixed(0) + "°）→ 屈曲 ≤ " + P.flex + "°、伸展 ≥ " + P.ext + "°。請用「試計次」確認。";
+    $("calInfo").classList.add("good");
+    syncParams(); saveSet();
+  }
+  cal = null; renderBanner(); refresh();
+}
+
+/* ============================================================
+   鎖定
+   ============================================================ */
+function lockParams() {
+  if (L.locked) return;
+  if (!confirm("鎖定後，正式測試期間不可修改計數規則。確定鎖定？")) return;
+  const ver = S.ruleVer || "V1";
+  if (L.history.some(h => h.action === "lock" && h.version === ver) &&
+      !confirm("版本 " + ver + " 已經鎖定過。計畫規定每個版本鎖定後不得更動，修改應形成新版本。仍要以同一版本編號重新鎖定嗎？")) return;
+  let change = "", why = "";
+  if (ver !== "V1") {
+    change = prompt("請輸入 " + ver + " 的修改內容（例如：伸展門檻 155→150°）：");
+    if (!change || !change.trim()) return;
+    why = prompt("請輸入修改理由（影片核對所見的錯誤型態）：");
+    if (!why || !why.trim()) return;
+  }
+  const params = Object.assign({}, P);
+  L.locked = true;
+  L.lockTime = localStr(new Date());
+  L.params = params;
+  L.lockId = fnv(JSON.stringify(params));
+  L.method = (S.calMethod || "manual") + "/" + SENS[P.sensitivity].label;
+  L.calib = S.calInfo;
+  L.version = ver;
+  L.history.push({ time:L.lockTime, action:"lock", version:ver, id:L.lockId, method:L.method, change:change.trim(), reason:why.trim(), params });
+  saveLock(); syncParams(); refresh();
+}
+function unlockParams() {
+  if (!L.locked) return;
+  const reason = prompt("請輸入解除鎖定的原因（會留下紀錄）：");
+  if (!reason || !reason.trim()) return;
+  L.history.push({ time:localStr(new Date()), action:"unlock", version:L.version || "", reason:reason.trim(), id:L.lockId });
+  L.locked = false; saveLock(); syncParams(); refresh();
+}
+
+/* ============================================================
+   回合流程
+   ============================================================ */
+function startFormal() {
+  if (test.pending) { cancelCountdown(); return; }
+  if (gateIssues(false).length) return;
+  const dup = rounds.find(r => r.participant_id === S.pid && r.session_no === S.session && r.round_no === S.round && r.data_source === "live_camera");
+  if (dup && !confirm("已有相同時段與回合的記錄，仍要新增？")) return;
+  if (S.phase !== "pre") {
+    const prev = rounds.filter(r => r.participant_id === S.pid && r.data_source === "live_camera" && r.phase !== "pre");
+    const tOf = r => new Date(String(r.start_local).replace(" ", "T")).getTime();
+    const sameS = prev.filter(r => r.session_no === S.session);
+    if (sameS.length && S.rest > 0) {
+      const last = sameS.reduce((a, b) => tOf(b) > tOf(a) ? b : a);
+      const mins = (Date.now() - (tOf(last) + (Number(last.duration_s) || 0) * 1000)) / 60000;
+      if (Number.isFinite(mins) && mins < S.rest / 60 &&
+          !confirm("距上一回合結束僅約 " + Math.max(0, mins).toFixed(1) + " 分鐘；計畫建議回合間休息 5～10 分鐘（目前設定 " + (S.rest / 60).toFixed(0) + " 分鐘）。仍要開始？")) return;
+    }
+    const earlier = prev.filter(r => r.session_no < S.session);
+    if (earlier.length) {
+      const last = earlier.reduce((a, b) => tOf(b) > tOf(a) ? b : a);
+      const hrs = (Date.now() - tOf(last)) / 3600000;
+      if (Number.isFinite(hrs) && hrs < 24 &&
+          !confirm("距上一時段（第 " + last.session_no + " 次）僅約 " + hrs.toFixed(1) + " 小時；計畫規定各時段間隔至少 24 小時。仍要開始？")) return;
+    }
+  }
+  runCountdown("formal");
+}
+function runCountdown(kind) {
+  unlockAudio();
+  test.pending = true;
+  let n = 3;
+  const tick = () => {
+    if (!test.pending) return;
+    if (n > 0) {
+      calMsg = "準備：" + n;
+      renderBanner(); beep(660, 0.1); n--;
+      cdH = setTimeout(tick, 1000);
+    } else {
+      calMsg = ""; test.pending = false; renderBanner(); beep(990, 0.3);
+      beginTest(kind, "live");
+    }
+  };
+  refresh(); tick();
+}
+function cancelCountdown() { clearTimeout(cdH); test.pending = false; calMsg = ""; renderBanner(); refresh(); }
+
+function beginTest(kind, src) {
+  const now = src === "file" ? 0 : performance.now();
+  rc.reset(now); loss.reset();
+  trace.t.length = 0; trace.a.length = 0;
+  Object.assign(test, {
+    active:true, pending:false, kind, src, t0:now, startLocal:localStr(new Date()), sessionId:stamp(new Date()),
+    frames:0, okFrames:0, lines:[], series:{ t:[], a:[] }, taps:[], procMs:[], latMs:[], visSum:[0,0,0],
+    visN:0, endedAt:0, reason:"", w:video.videoWidth, h:video.videoHeight, dailyAdded:0,
+    totalSets:(kind === "formal" && src === "live" && !researchMode()) ? Math.max(1, Math.round(Number(S.sets) || 1)) : 1,
+    setTarget:S.target, setRestS:Math.max(0, Number(S.setRest) || 0),
+    resting:false, restStart:0, restMs:0, restWarned:false, setIdx:0, finished:false, setEnds:[]
+  });
+  hideRestUI();
+  test.meta = {
+    pid:S.pid, session:S.session, round:S.round, side:S.side, obs1:S.obs1, obs2:S.obs2, pre:S.pre,
+    videoId: src === "file" ? (S.videoId || (fileMeta && fileMeta.name) || "") : "",
+    params: Object.assign({}, P), presets: S.preset, sens: P.sensitivity,
+    blind: kind === "formal" && blindOn(), phase:S.phase,
+    lock: { id:L.lockId, time:L.lockTime, method:L.method, version:(L.locked ? (L.version || "") : "前測未鎖定"), unlocks:L.history.filter(h => h.action === "unlock").length }
+  };
+  if (kind === "formal") {
+    recBlob = null; recOffset = 0; lastSaved = null;
+    $("dlBox").hidden = true; $("resultBox").hidden = true;
+  }
+  if (kind === "formal" && src === "live" && S.recOn) startRec();
+  lastTl = now;
+  $("timer").textContent = "00:00";
+  renderCount(); renderPhase(); refresh();
+  if (blindNow()) flash("盲測模式：已隱藏 AI 次數與鼓勵音效，請用「人工計次」。", 6000);
+  if (setsOn()) say(msg("first", { target:test.setTarget }));
+}
+
+/* ============================================================
+   分組訓練：每組次數＝目標次數；組間休息，按「繼續運動」才開始下一組
+   ============================================================ */
+let restClockH = null;
+function setsOn() { return test.active && test.kind === "formal" && test.src === "live" && test.totalSets >= 2 && test.setTarget > 0; }
+function activeMs(tl) { return tl - test.t0 - test.restMs - (test.resting ? performance.now() - test.restStart : 0); }
+function hideRestUI() { clearInterval(restClockH); const el = $("restFx"); if (el) el.hidden = true; }
+
+/* 非盲測以 AI 次數判定；盲測以人工點擊次數判定（避免洩漏 AI 計數） */
+function checkSet() {
+  if (!setsOn() || test.resting || test.finished) return;
+  const n = blindNow() ? test.taps.length : rc.count;
+  const done = Math.floor(n / test.setTarget);
+  if (done > test.setIdx) { test.setIdx = Math.min(done, test.totalSets); onSetDone(); }
+}
+function onSetDone() {
+  const total = test.totalSets, k = test.setIdx, left = total - k, fin = left <= 0;
+  test.setEnds.push(+((lastTl - test.t0) / 1000).toFixed(2));
+  loss.update(lastTl, true);
+  rc.interrupt();
+  test.series.t.push((lastTl - test.t0) / 1000); test.series.a.push(NaN);
+  test.resting = true; test.finished = fin; test.restStart = performance.now(); test.restWarned = false;
+
+  $("restTitle").textContent = fin ? "全部 " + total + " 組完成！" : "第 " + k + " 組完成！";
+  $("restSub").textContent = fin
+    ? "你真的很棒，辛苦了！請按下方按鈕結束本回合。"
+    : "還剩 " + left + " 組。先好好休息，準備好再按「繼續運動」。";
+  $("btnResume").textContent = fin ? "結束本回合" : "繼續運動";
+  $("restFx").hidden = false;
+  clearInterval(restClockH);
+  const ck = $("restClock");
+  if (fin) ck.hidden = true;
+  else { ck.hidden = false; tickRest(); restClockH = setInterval(tickRest, 250); }
+
+  unlockAudio();
+  if (S.cheerOn !== false) playCheerSynth("rise");
+  say(fin ? msg("allDone", { total }) : msg("setDone", { k, left }));
+  if (navigator.vibrate) { try { navigator.vibrate([30, 50, 30, 50, 90]); } catch (e) {} }
+  renderCount(); renderPhase(); refresh();
+}
+function tickRest() {
+  if (!test.resting || test.finished) return;
+  const left = test.setRestS - (performance.now() - test.restStart) / 1000;
+  const el = $("restClock");
+  if (left > 0) el.textContent = fmtTime(Math.ceil(left));
+  else {
+    el.textContent = "休息完畢";
+    if (test.setRestS > 0 && !test.restWarned) { test.restWarned = true; beep(660, 0.3); say(msg("restOver")); }
+  }
+}
+function resumeSet() {
+  if (!test.active || !test.resting) return;
+  if (test.finished) { endTest("target"); return; }
+  test.restMs += performance.now() - test.restStart;
+  test.resting = false; hideRestUI();
+  rc.interrupt(); sm = null;
+  unlockAudio(); beep(990, 0.2);
+  const n = test.setIdx + 1;
+  say(msg("resume", { n }));
+  flash("第 " + n + " 組開始，目標 " + test.setTarget + " 次。", 4000);
+  renderCount(); renderPhase(); refresh();
+}
+
+function endTest(reason, endAt) {
+  if (!test.active) return;
+  test.active = false;
+  test.reason = reason;
+  test.endedAt = endAt != null ? endAt : lastTl;
+  if (test.resting) { test.restMs += Math.max(0, performance.now() - test.restStart); test.resting = false; }
+  hideRestUI();
+  loss.finish(test.endedAt);
+  stopRec();
+  if (source === "file") { try { video.pause(); } catch (e) {} }
+  $("timer").textContent = fmtTime((test.endedAt - test.t0 - test.restMs) / 1000);
+  if (test.kind === "formal") {
+    buildPending(); renderPost(); showTab("rec");
+    $("stateLabel").textContent = "回合結束，待填記錄";
+    if (test.src === "live" && (test.dailyAdded || 0) > 0 && !researchMode()) {
+      const info = { reps:test.dailyAdded, sets:test.setIdx, totalSets:test.totalSets };
+      if (test.meta && test.meta.blind) pendingSummary = info; // 盲測：儲存後才揭曉
+      else showSummary(info);
+    }
+  } else {
+    $("stateLabel").textContent = "試計次結束";
+    flash("試計次結束：AI 計到 " + rc.count + " 次（不存檔）", 8000);
+  }
+  refresh();
+}
+
+function buildPending() {
+  const dur = (test.endedAt - test.t0) / 1000;
+  pending = {
+    meta:test.meta, src:test.src, startLocal:test.startLocal, sessionId:test.sessionId, durationS:dur,
+    aiEvents: rc.events.map(e => Object.assign({}, e)), jitterRejected: rc.rejected,
+    tapTimes: test.taps.slice(), series:test.series, lines:test.lines.slice(),
+    frames:test.frames, okFrames:test.okFrames,
+    lossEpisodes: loss.episodes, longestLossS: loss.longest / 1000,
+    visMean: test.visN ? test.visSum.map(v => v / test.visN) : [NaN, NaN, NaN],
+    procMs: test.procMs.slice(), latMs: test.latMs.slice(),
+    targetSets:test.totalSets, setRestS:test.setRestS, setsCompleted:test.setIdx,
+    restTotalS:test.restMs / 1000, setEnds:test.setEnds.slice(),
+    reason:test.reason, w:test.w, h:test.h, paramsAtTest: Object.assign({}, P),
+    camInfo: Object.assign({}, camInfo), facing, rot:S.rot, maskEdge:S.maskEdge, maskPct:S.maskPct
+  };
+}
+
+function renderPost() {
+  $("postBox").hidden = false;
+  $("resultBox").hidden = true;
+  const p = pending;
+  const row = (a, b) => "<div><span>" + a + "</span><b>" + b + "</b></div>";
+  $("postInfo").innerHTML =
+    row("受試者／時段／回合", esc(p.meta.pid) + " / " + p.meta.session + " / " + p.meta.round) +
+    row("側別", p.meta.side === "L" ? "左" : "右") +
+    row("回合時間", p.durationS.toFixed(1) + " s") +
+    row("人工點擊次數", p.tapTimes.length) +
+    row("AI 計數", "待揭曉") +
+    row("有效影格比例", p.frames ? (p.okFrames / p.frames * 100).toFixed(1) + "%" : "--");
+  $("m1").value = p.tapTimes.length ? p.tapTimes.length : "";
+  $("m2").value = ""; $("mc").value = "";
+  $("done").value = (p.targetSets >= 2 && p.setsCompleted < p.targetSets) ? "否" : "是";
+  $("stopReason").value = p.reason === "target" ? "完成預定次數" : (p.reason === "cap" ? "其他" : "完成預定次數");
+  $("occ").value = ""; $("mf").value = ""; $("postMsg").textContent = "";
+  $("pStart").value = ""; $("pPrompt").value = ""; $("pStopReq").value = "";
+  $("vidSaved").value = (p.src === "file" || recBlob) ? "是" : "否";
+  $("btnDlVideo").disabled = !recBlob;
+  $("dlBox").hidden = false;
+  $("restBox").hidden = true;
+  drawRoundChart(false);
+}
+
+function numOrNull(id) {
+  const v = $(id).value.trim();
+  if (v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : NaN;
+}
+
+function saveRound() {
+  if (!pending) return;
+  const m1 = numOrNull("m1"), m2 = numOrNull("m2"), mc = numOrNull("mc");
+  if ([m1, m2, mc].some(v => Number.isNaN(v))) { $("postMsg").textContent = "計數請填 0 以上的整數。"; return; }
+  if (m1 == null) { $("postMsg").textContent = "請填觀察者 1 的人工計數。"; return; }
+  let ref = m1, rule = "single_observer";
+  if (m2 != null) {
+    if (m2 === m1) rule = "two_observers_agree";
+    else {
+      if (mc == null) { $("postMsg").textContent = "兩位觀察者不一致，請填共同核對影片後的參考值。"; return; }
+      ref = mc; rule = "consensus_after_video_review";
+    }
+  }
+  const p = pending, M = p.meta, pr = p.paramsAtTest;
+  const ai = p.aiEvents.length;
+  const em = errMetrics(ai, ref);
+  const ratio = p.frames ? p.okFrames / p.frames : 0;
+  const vidSaved = $("vidSaved").value;
+  // 計畫表 4「可分析回合」：影片完整保存、有效影格比例、連續遺失上限、有人工參照（m1 必填）
+  const recogOk = ratio * 100 >= pr.critRatio && p.longestLossS <= pr.critGap && p.frames > 0 && vidSaved === "是";
+  const pair = p.tapTimes.length ? matchEvents(p.aiEvents.map(e => e.time), p.tapTimes, pr.pair) : null;
+  const lat = describe(p.aiEvents.map(e => e.latency));
+  const proc = describe(p.procMs);
+  const fileMode = p.src === "file";
+  const runNo = fileMode ? rounds.filter(r => r.data_source === "video_file" && r.video_id === M.videoId).length + 1 : "";
+  const rec = {
+    participant_id:M.pid, session_no:M.session, round_no:M.round, side:M.side,
+    data_source: fileMode ? "video_file" : "live_camera", video_id:M.videoId,
+    run_no: runNo,
+    start_local:p.startLocal, duration_s:fx(p.durationS, 1), completed:$("done").value, stop_reason:$("stopReason").value,
+    pre_test_status:M.pre, observer1_id:M.obs1, manual_count_obs1:m1, observer2_id:M.obs2,
+    manual_count_obs2: m2 == null ? "" : m2, reference_count:ref, reference_rule:rule,
+    ai_count:ai, error_directed:em.directed, error_abs:em.abs, ape_percent: em.ape == null ? "" : fx(em.ape, 1),
+    recognition_success: recogOk ? "是" : "否", valid_frame_ratio:fx(ratio, 3), loss_episodes:p.lossEpisodes,
+    longest_loss_s:fx(p.longestLossS, 2),
+    mean_vis_hip:fx(p.visMean[0], 2), mean_vis_knee:fx(p.visMean[1], 2), mean_vis_ankle:fx(p.visMean[2], 2),
+    manual_tap_count:p.tapTimes.length, tp: pair ? pair.tp : "", fn: pair ? pair.fn : "", fp: pair ? pair.fp : "",
+    pair_window_s: pr.pair, ai_jitter_rejected:p.jitterRejected,
+    median_latency_ms:fx(lat.median, 0), max_latency_ms:fx(lat.max, 0), median_proc_ms:fx(proc.median, 1),
+    occlusion_notes:$("occ").value.trim(), miss_false_notes:$("mf").value.trim(), include_in_analysis: M.phase !== "pre",
+    params_lock_id:M.lock.id, lock_time:M.lock.time, lock_method:M.lock.method,
+    flex_threshold_deg:pr.flex, ext_threshold_deg:pr.ext, debounce_ms:SENS[pr.sensitivity].debounce,
+    sensitivity:pr.sensitivity, preset:M.presets, target_reps:S.target,
+    min_cycle_s:pr.minCycle, crit_valid_ratio_pct:pr.critRatio, crit_max_gap_s:pr.critGap,
+    unlock_count_before_round:M.lock.unlocks, app_version:APP_VERSION, mediapipe_version:MP_VERSION,
+    model:loadedModel, delegate:delegateUsed, camera_facing:p.facing,
+    resolution_actual: fileMode ? (p.w + "x" + p.h + " (video file)") : (p.camInfo.w + "x" + p.camInfo.h),
+    camera_fps_actual:fx(p.camInfo.fps, 0), processing_fps:fx(p.frames / Math.max(p.durationS - (p.restTotalS || 0), 0.001), 1),
+    rotation_deg:p.rot, blind_mode: M.blind ? "是" : "否",
+    privacy_mask: p.maskEdge === "none" ? "無" : p.maskEdge + " " + p.maskPct + "%",
+    camera_distance_cm:S.camDist, camera_height_cm:S.camHeight, lighting_note:S.light,
+    recorded_video: recBlob ? "是" : "否", video_start_offset_s: recBlob ? fx(recOffset, 2) : "",
+    user_agent:navigator.userAgent,
+    target_sets:p.targetSets, set_rest_s:p.setRestS, sets_completed:p.setsCompleted,
+    rest_total_s:fx(p.restTotalS, 1), set_end_times_s:(p.setEnds || []).join(";"),
+    phase:M.phase || "verify", rule_version:M.lock.version || "",
+    independent_validation: fileMode ? (runNo === 1 ? "是" : "否（同影片重算）") : "是",
+    video_saved:vidSaved, part_started:$("pStart").value, part_prompts:$("pPrompt").value.trim(), part_stop_request:$("pStopReq").value,
+    frames_total:p.frames, frames_ok:p.okFrames, frames_exported:p.framesExported ? "是" : "否",
+    smooth_alpha:pr.smooth, min_visibility:MIN_VIS,
+    ai_events: p.aiEvents.map(e => Object.assign({}, e, { latency: Number.isFinite(e.latency) ? +e.latency.toFixed(1) : null })),
+    manual_times: p.tapTimes, pair
+  };
+  rounds.push(rec); saveRounds();
+  if (rec.data_source === "live_camera") bumpDailyRound();
+  test.dailyAdded = 0;
+  lastSaved = { series:p.series, aiEvents:p.aiEvents, tapTimes:p.tapTimes, durationS:p.durationS, paramsAtTest:pr, lines:p.lines, meta:M, rec };
+  pending = null;
+  if (pendingSummary) { const ps = pendingSummary; pendingSummary = null; pendingGoal = null; setTimeout(() => showSummary(ps), 500); }
+  else if (pendingGoal) { const pg = pendingGoal; pendingGoal = null; setTimeout(() => celebrateGoal(pg.reps, pg.goal), 500); }
+  $("postBox").hidden = true;
+  renderResult(rec);
+  drawRoundChart(true);
+  $("resultBox").hidden = false;
+  S.round = S.round + 1; saveSet(); syncFields();
+  startRest(); renderRounds(); renderStats(); renderCount(); refresh();
+  $("stateLabel").textContent = "已儲存";
+}
+
+function discardRound() {
+  if (!pending) return;
+  if (!confirm("確定捨棄本回合？資料將無法復原（請先下載逐幀 CSV 如需保留）。")) return;
+  const why = prompt("請輸入捨棄原因（會留下紀錄；捨棄的回合仍列入「實際開始回合數」）：");
+  if (!why || !why.trim()) return;
+  const p0 = pending;
+  discards.push({ time:localStr(new Date()), pid:p0.meta.pid, session:p0.meta.session, round:p0.meta.round, side:p0.meta.side,
+    phase:p0.meta.phase || "verify", start_local:p0.startLocal, duration_s:+p0.durationS.toFixed(1), frames:p0.frames, reason:why.trim() });
+  saveDiscards();
+  // 回滾本回合已計入的每日完成次數，避免捨棄後統計仍被墊高
+  const n = test.dailyAdded || 0;
+  if (n > 0) {
+    const k = dayKey();
+    const cur = daily[k];
+    if (cur) { cur.reps = Math.max(0, (cur.reps || 0) - n); if (cur.reps < goalOf()) delete cur.goalHit; if (!cur.reps && !cur.rounds) delete daily[k]; saveDaily(); }
+    test.dailyAdded = 0;
+  }
+  pending = null; recBlob = null; pendingGoal = null; pendingSummary = null;
+  $("postBox").hidden = true;
+  renderCount(); renderDailyStats(); refresh();
+}
+
+function renderResult(r) {
+  const row = (a, b) => "<div><span>" + a + "</span><b>" + b + "</b></div>";
+  $("resultKv").innerHTML =
+    row("AI 計數", r.ai_count) +
+    row("人工參考", r.reference_count) +
+    row("誤差（AI－人工）", (r.error_directed > 0 ? "+" : "") + r.error_directed) +
+    row("絕對誤差", r.error_abs) +
+    row("絕對百分比誤差", r.ape_percent === "" ? "—" : r.ape_percent + "%") +
+    row("辨識成功", r.recognition_success) +
+    row("有效影格比例", (Number(r.valid_frame_ratio) * 100).toFixed(1) + "%") +
+    row("最長遺失", r.longest_loss_s + " s") +
+    row("漏算／誤算／正確", r.tp === "" ? "未配對" : r.fn + " / " + r.fp + " / " + r.tp) +
+    row("被濾除的抖動", r.ai_jitter_rejected);
+}
+
+function startRest() {
+  clearInterval(restH);
+  let left = S.rest;
+  const el = $("restBox");
+  if (!left) { el.hidden = true; return; }
+  el.hidden = false;
+  const draw = () => {
+    el.textContent = left > 0
+      ? "回合間休息：" + fmtTime(left) + "（計畫建議 5～10 分鐘，依個案狀況調整）"
+      : "休息時間到，可依個案狀況開始下一回合。";
+  };
+  draw();
+  restH = setInterval(() => {
+    left--; draw();
+    if (left <= 0) { clearInterval(restH); beep(660, 0.3); }
+  }, 1000);
+}
+
+/* ============================================================
+   人工計次
+   ============================================================ */
+function tapNow() {
+  if (!test.active || test.kind !== "formal") return;
+  if (test.resting && performance.now() - test.restStart > 2000) return; // 休息中不計；開頭 2 秒容許補點最後一次
+  const t = source === "file" ? video.currentTime * 1000 : performance.now();
+  test.taps.push((t - test.t0) / 1000);
+  $("tapCount").textContent = test.taps.length;
+  if (navigator.vibrate) { try { navigator.vibrate(20); } catch (e) {} }
+  if (blindNow() && setsOn()) setTimeout(() => { if (test.active) checkSet(); }, 800); // 等 AI 把最後一次算完再休息
+}
+function undoTap() {
+  if (test.active && test.taps.length) {
+    test.taps.pop();
+    $("tapCount").textContent = test.taps.length;
+  }
+}
+
+/* ============================================================
+   錄影
+   ============================================================ */
+function startRec() {
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+    flash("此瀏覽器不支援錄影。", 5000); return;
+  }
+  const W = video.videoWidth, H = video.videoHeight;
+  recCv = document.createElement("canvas");
+  recCv.width = W; recCv.height = H;
+  rctx = recCv.getContext("2d");
+  const types = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+  const mt = types.find(t => MediaRecorder.isTypeSupported(t));
+  try {
+    const rs = recCv.captureStream(30);
+    recorder = new MediaRecorder(rs, mt ? { mimeType:mt, videoBitsPerSecond:4000000 } : {});
+    recChunks = [];
+    recorder.ondataavailable = e => { if (e.data && e.data.size) recChunks.push(e.data); };
+    recorder.onstart = () => { recOffset = (performance.now() - test.t0) / 1000; refresh(); };
+    recorder.onstop = () => {
+      recBlob = new Blob(recChunks, { type:(recorder && recorder.mimeType) || "video/webm" });
+      const b = $("btnDlVideo"); if (b) b.disabled = false;
+      refresh();
+    };
+    rctx.drawImage(video, 0, 0, W, H); drawMask(rctx, W, H);
+    recorder.start(1000);
+  } catch (e) {
+    recorder = null; flash("錄影啟動失敗：" + e.message, 6000);
+  }
+}
+function stopRec() {
+  if (recorder && recorder.state !== "inactive") { try { recorder.stop(); } catch (e) {} }
+}
+
+/* ============================================================
+   影片分析
+   ============================================================ */
+async function loadVideoFile(f) {
+  if (!f) return;
+  try {
+    if (test.active) endTest("source_changed");
+    stopStream(); releaseFile();
+    source = "file";
+    $("btnCam").textContent = "開啟鏡頭";
+    fileObjUrl = URL.createObjectURL(f);
+    video.src = fileObjUrl; video.muted = true; video.loop = false;
+    await new Promise((res, rej) => {
+      video.onloadedmetadata = () => res();
+      video.onerror = () => rej(new Error("無法讀取此影片格式"));
+    });
+    layout();
+    if (!landmarker || loadedModel !== S.model) await loadModel(S.model);
+    fileMeta = { name:f.name, size:f.size, w:video.videoWidth, h:video.videoHeight, dur:video.duration };
+    if (!S.videoId) { S.videoId = f.name.replace(/\.[^.]+$/, ""); $("videoId").value = S.videoId; saveSet(); }
+    running = true; startLoop();
+    const runs = rounds.filter(r => r.data_source === "video_file" && r.video_id === S.videoId).length;
+    $("vInfo").textContent = "已載入：" + f.name + "（" + fileMeta.w + "×" + fileMeta.h + "，" + fileMeta.dur.toFixed(1) + " 秒）。此影片代碼已分析 " + runs + " 次。";
+    setPoseMsg(""); refresh();
+  } catch (e) {
+    setPoseMsg("載入影片失敗：" + e.message); refresh();
+  }
+}
+async function startFileAnalysis() {
+  if (source !== "file" || !running || test.active) return;
+  const gi = gateIssues(true).filter(x => !x.startsWith("計數規則尚未鎖定"));
+  if (gi.length) { $("vInfo").textContent = "尚不能開始：" + gi.join("；"); return; }
+  video.pause();
+  fileBase = lastTs + 1000; sm = null;
+  video.currentTime = 0;
+  await new Promise(res => {
+    const h = () => { video.removeEventListener("seeked", h); res(); };
+    video.addEventListener("seeked", h);
+    setTimeout(res, 800);
+  });
+  video.playbackRate = Number($("vrate").value);
+  beginTest((L.locked || S.phase === "pre") ? "formal" : "practice", "file");
+  video.onended = () => { if (test.active) endTest("video_end", video.duration * 1000); };
+  try { await video.play(); }
+  catch (e) { setPoseMsg("無法播放影片：" + e.message); endTest("play_error"); }
+}
+
+/* ============================================================
+   彙總與匯出
+   ============================================================ */
+function renderRounds() {
+  const tb = $("roundRows");
+  if (!rounds.length) {
+    tb.innerHTML = '<tr><td colspan="8" class="cap">尚無記錄</td></tr>';
+    return;
+  }
+  tb.innerHTML = rounds.map((r, i) =>
+    "<tr><td>" + r.session_no + "-" + r.round_no + (r.data_source === "video_file" ? "(片)" : "") + "</td>" +
+    "<td>" + (r.side === "L" ? "左" : "右") + "</td>" +
+    "<td>" + r.reference_count + "</td><td>" + r.ai_count + "</td>" +
+    "<td>" + (r.error_directed > 0 ? "+" : "") + r.error_directed + "</td>" +
+    "<td>" + r.error_abs + "</td><td>" + r.recognition_success + "</td>" +
+    '<td><input type="checkbox" data-inc="' + i + '"' + (r.include_in_analysis ? " checked" : "") + ' aria-label="納入分析"></td></tr>'
+  ).join("");
+}
+
+function renderStats() {
+  let rs = rounds.filter(r => r.include_in_analysis);
+  const incl = rs.length;
+  const analyzable = rs.filter(r => r.recognition_success === "是").length;
+  if (S.incl === "ok") rs = rs.filter(r => r.recognition_success === "是");
+  const abs = describe(rs.map(r => r.error_abs));
+  const dir = describe(rs.map(r => r.error_directed));
+  const ape = describe(rs.map(r => r.ape_percent === "" ? NaN : Number(r.ape_percent)));
+  const sum = (arr, k) => arr.reduce((t, r) => t + (r[k] === "" || r[k] == null ? 0 : Number(r[k]) || 0), 0);
+  const paired = rs.filter(r => r.tp !== "").length;
+  const f = (v, d) => Number.isFinite(v) ? v.toFixed(d == null ? 2 : d) : "—";
+  const row = (a, b) => "<div><span>" + a + "</span><b>" + b + "</b></div>";
+  // 流程與影片可用性（表 4）：分母＝實際開始的回合數（含捨棄、不含前測）
+  const real = rounds.filter(r => r.phase !== "pre");
+  const disc = discards.filter(d => d.phase !== "pre");
+  const started = real.length + disc.length;
+  const wfN = real.filter(wf).length, anaAll = real.filter(r => r.recognition_success === "是").length;
+  let tries = 0, fails = 0;
+  Object.keys(sessions).forEach(k => { tries += Number(sessions[k].exportTries) || 0; fails += Number(sessions[k].exportFails) || 0; });
+  const pct = n => started ? n + " / " + started + "（" + (n / started * 100).toFixed(0) + "%）" : "—";
+  $("statsKv").innerHTML =
+    row("納入回合數", incl) +
+    row("辨識成功回合／比例（納入者）", incl ? analyzable + " / " + (analyzable / incl * 100).toFixed(0) + "%" : "—") +
+    row("分析回合數", rs.length) +
+    row("平均有方向誤差", f(dir.mean)) +
+    row("絕對誤差 平均", f(abs.mean)) +
+    row("絕對誤差 中位數", f(abs.median)) +
+    row("絕對誤差 範圍", abs.n ? abs.min + "–" + abs.max : "—") +
+    row("APE 平均（%）", f(ape.mean, 1)) +
+    row("已配對回合", paired) +
+    row("漏算／誤算／正確（事件）", paired ? sum(rs, "fn") + " / " + sum(rs, "fp") + " / " + sum(rs, "tp") : "—") +
+    row("實際開始回合數（含捨棄）", started + "（捨棄 " + disc.length + "）") +
+    row("可分析影片比例", pct(anaAll)) +
+    row("流程完成率（攝影→辨識→紀錄→匯出）", pct(wfN)) +
+    row("匯出失敗／嘗試", fails + " / " + tries) +
+    row("前測回合（不納入）", rounds.length - real.length);
+  // 依規則版本分列
+  const vers = Array.from(new Set(rs.map(r => r.rule_version || "—"))).sort();
+  if (!vers.length) { $("statsVer").innerHTML = ""; return; }
+  $("statsVer").innerHTML = '<h3 style="margin-top:14px">依規則版本分列（上列同一納入條件）</h3><table><thead><tr><th>版本</th><th>回合</th><th>平均誤差</th><th>|誤差|均</th><th>中位數</th><th>範圍</th><th>漏/誤/正</th></tr></thead><tbody>' +
+    vers.map(v => {
+      const g = rs.filter(r => (r.rule_version || "—") === v);
+      const a1 = describe(g.map(r => r.error_abs)), d1 = describe(g.map(r => r.error_directed));
+      const pr2 = g.filter(r => r.tp !== "").length;
+      return "<tr><td>" + esc(v) + "</td><td>" + g.length + "</td><td>" + f(d1.mean) + "</td><td>" + f(a1.mean) + "</td><td>" + f(a1.median) +
+        "</td><td>" + (a1.n ? a1.min + "–" + a1.max : "—") + "</td><td>" + (pr2 ? sum(g, "fn") + "/" + sum(g, "fp") + "/" + sum(g, "tp") : "—") + "</td></tr>";
+    }).join("") + "</tbody></table>";
+}
+
+const ROUND_COLS = ["participant_id","session_no","round_no","side","data_source","video_id","run_no","start_local","duration_s",
+  "completed","stop_reason","pre_test_status","observer1_id","manual_count_obs1","observer2_id","manual_count_obs2","reference_count",
+  "reference_rule","ai_count","error_directed","error_abs","ape_percent","recognition_success","valid_frame_ratio","loss_episodes",
+  "longest_loss_s","mean_vis_hip","mean_vis_knee","mean_vis_ankle","manual_tap_count","tp","fn","fp","pair_window_s","ai_jitter_rejected",
+  "median_latency_ms","max_latency_ms","median_proc_ms","occlusion_notes","miss_false_notes","include_in_analysis","params_lock_id",
+  "lock_time","lock_method","flex_threshold_deg","ext_threshold_deg","debounce_ms","sensitivity","preset","target_reps","min_cycle_s",
+  "crit_valid_ratio_pct","crit_max_gap_s","unlock_count_before_round","app_version","mediapipe_version","model","delegate",
+  "camera_facing","resolution_actual","camera_fps_actual","processing_fps","rotation_deg","blind_mode","privacy_mask",
+  "camera_distance_cm","camera_height_cm","lighting_note","recorded_video","video_start_offset_s","user_agent","target_sets","set_rest_s","sets_completed","rest_total_s","set_end_times_s",
+  "phase","rule_version","independent_validation","video_saved","part_started","part_prompts","part_stop_request","frames_total","frames_ok","frames_exported","workflow_complete","smooth_alpha","min_visibility"];
+
+function exportRounds() {
+  if (!rounds.length) { flash("尚無回合記錄可匯出。", 4000); return; }
+  const head = ROUND_COLS.join(",");
+  const body = rounds.map(r => { const rr = Object.assign({}, r, { workflow_complete: wf(r) ? "是" : "否" }); return ROUND_COLS.map(k => esc(rr[k])).join(","); }).join("\n");
+  download("rounds_" + stamp(new Date()) + ".csv", head + "\n" + body);
+}
+
+function exportEvents() {
+  if (!rounds.length) { flash("尚無回合記錄可匯出。", 4000); return; }
+  const head = "participant_id,session_no,round_no,data_source,video_id,type,event_no,time_s,count_time_s,ext_time_s,peak_time_s,min_deg,peak_deg,rom_deg,cycle_s,latency_ms,match_status,matched_time_s,dt_s,video_review";
+  const out = [];
+  for (const r of rounds) {
+    const pre = [esc(r.participant_id), r.session_no, r.round_no, r.data_source, esc(r.video_id)];
+    const pair = r.pair;
+    const aiM = new Map(), manM = new Map();
+    if (pair && pair.matches) {
+      pair.matches.forEach(m => { aiM.set(m.ai, m); manM.set(m.man, m); });
+    }
+    (r.ai_events || []).forEach((e, i) => {
+      const m = aiM.get(i);
+      out.push([].concat(pre, ["ai", e.n, fx(e.time, 3), fx(e.countTime, 3), fx(e.extTime, 3), fx(e.peakTime, 3),
+        fx(e.min), fx(e.peak), fx(e.rom), fx(e.cycle, 2), e.latency == null ? "" : fx(e.latency, 0),
+        pair ? (m ? "TP" : "FP") : "not_paired", m ? fx(r.manual_times[m.man], 3) : "", m ? fx(m.dt, 3) : "", ""]).join(","));
+    });
+    (r.manual_times || []).forEach((t, j) => {
+      const m = manM.get(j);
+      out.push([].concat(pre, ["manual", j + 1, fx(t, 3), "", "", "", "", "", "", "", "",
+        pair ? (m ? "TP" : "FN") : "not_paired", m ? fx(r.ai_events[m.ai].time, 3) : "", m ? fx(-m.dt, 3) : "", ""]).join(","));
+    });
+  }
+  download("events_" + stamp(new Date()) + ".csv", head + "\n" + out.join("\n"));
+}
+
+function exportVerLog() {
+  if (!L.history.length) { flash("尚無版本／鎖定紀錄。", 4000); return; }
+  const head = "time,action,version,lock_id,method,change_content,reason,flex_deg,ext_deg,sensitivity,min_cycle_s,pair_window_s,smooth_alpha,crit_valid_ratio_pct,crit_max_gap_s";
+  const body = L.history.map(h => { const q = h.params || {};
+    return [h.time, h.action, h.version || "", h.id || "", h.method || "", h.change || "", h.reason || "", q.flex, q.ext, q.sensitivity, q.minCycle, q.pair, q.smooth, q.critRatio, q.critGap].map(esc).join(","); }).join("\n");
+  download("version_log_" + stamp(new Date()) + ".csv", head + "\n" + body);
+}
+
+function exportSessions() {
+  const keys = new Set(Object.keys(sessions));
+  rounds.forEach(r => keys.add(r.participant_id + "|" + r.session_no));
+  discards.forEach(d => keys.add(d.pid + "|" + d.session));
+  if (!keys.size) { flash("尚無時段資料可匯出。", 4000); return; }
+  const head = "participant_id,session_no,setup_minutes,rounds_started,rounds_saved,rounds_discarded,rounds_analyzable,analyzable_pct,workflow_complete_rounds,workflow_complete_pct,export_tries,export_fails,participation_started_yes,prompts_total,stop_requests,feedback_reaction,feedback_next_willing,feedback_changed_reps,feedback_note";
+  const out = Array.from(keys).sort().map(k => {
+    const i = k.lastIndexOf("|"), pid = k.slice(0, i), sn = Number(k.slice(i + 1));
+    const rs = rounds.filter(r => r.participant_id === pid && r.session_no === sn && r.phase !== "pre");
+    const dc = discards.filter(d => d.pid === pid && d.session === sn && d.phase !== "pre");
+    const e = sessions[k] || {}, st = rs.length + dc.length;
+    const ana = rs.filter(r => r.recognition_success === "是").length, wn = rs.filter(wf).length;
+    return [pid, sn, e.setupMin == null ? "" : e.setupMin, st, rs.length, dc.length, ana, st ? (ana / st * 100).toFixed(0) : "", wn, st ? (wn / st * 100).toFixed(0) : "",
+      e.exportTries || 0, e.exportFails || 0, rs.filter(r => r.part_started === "是").length,
+      rs.reduce((t, r) => t + (Number(r.part_prompts) || 0), 0), rs.filter(r => r.part_stop_request === "是").length,
+      e.fbReact || "", e.fbNext || "", e.fbChange || "", e.fbNote || ""].map(esc).join(",");
+  });
+  download("sessions_" + stamp(new Date()) + ".csv", head + "\n" + out.join("\n"));
+}
+
+const SS = [["ssSetup","setupMin"],["ssTries","exportTries"],["ssFails","exportFails"],["ssReact","fbReact"],["ssNext","fbNext"],["ssChange","fbChange"],["ssNote","fbNote"]];
+function renderSession() {
+  const lab = $("sessLabel");
+  if (!lab) return;
+  lab.textContent = S.pid ? "目前：受試者 " + S.pid + "・第 " + S.session + " 次時段" : "請先在上方「研究識別」填研究代碼與時段。";
+  const e = sessions[sessKey()] || {};
+  SS.forEach(pr => { const el = $(pr[0]); if (el && document.activeElement !== el) el.value = e[pr[1]] == null ? "" : e[pr[1]]; });
+}
+
+function exportFrames() {
+  const src = pending || lastSaved;
+  if (!src) { flash("沒有可下載的逐幀資料。", 4000); return; }
+  const M = src.meta;
+  const head = "participant_id,session_no,round_no,side,frame,time_s,knee_angle_deg,hip_x_px,hip_y_px,knee_x_px,knee_y_px,ankle_x_px,ankle_y_px,hip_vis,knee_vis,ankle_vis,tracking_ok,phase,proc_ms,latency_ms";
+  const pre = [esc(M.pid), M.session, M.round, M.side].join(",") + ",";
+  download(safe(M.pid) + "_S" + M.session + "R" + M.round + "_frames.csv", head + "\n" + src.lines.map(l => pre + l).join("\n"));
+  if (pending) pending.framesExported = true;
+  else if (lastSaved && lastSaved.rec) { lastSaved.rec.frames_exported = "是"; saveRounds(); renderStats(); }
+}
+
+function exportBackup() {
+  const data = {
+    app: APP_VERSION, exportedAt: localStr(new Date()), lock: L, rounds, sessions, discards,
+    settings: { P, S: Object.assign({}, S, { pre:"" }) }
+  };
+  download("backup_" + stamp(new Date()) + ".json", new Blob([JSON.stringify(data)], { type:"application/json" }));
+}
+
+function importBackup(file) {
+  if (!file) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const d = JSON.parse(rd.result);
+      if (!d || !Array.isArray(d.rounds)) throw new Error("格式不符");
+      if (!confirm("將以備份取代目前的 " + rounds.length + " 筆回合記錄與鎖定記錄（備份內有 " + d.rounds.length + " 筆）。確定？")) return;
+      rounds = d.rounds;
+      if (d.sessions && typeof d.sessions === "object" && !Array.isArray(d.sessions)) { sessions = d.sessions; saveSessions(); }
+      if (Array.isArray(d.discards)) { discards = d.discards; saveDiscards(); }
+      if (d.lock) L = Object.assign(L, d.lock);
+      if (L.locked && L.params) Object.assign(P, L.params);
+      if (d.settings && d.settings.P) Object.assign(P, d.settings.P);
+      saveRounds(); saveLock(); saveSet();
+      syncParams(); syncFields(); renderRounds(); renderStats(); refresh();
+      flash("備份已匯入。", 4000);
+    } catch (e) { alert("匯入失敗：" + e.message); }
+  };
+  rd.readAsText(file);
+}
+
+function clearAll() {
+  if (!rounds.length) return;
+  const t = prompt("這會刪除本機所有回合、捨棄與時段記錄。請先匯出備份。若確定，請輸入「清除」：");
+  if (t !== "清除") return;
+  rounds = []; discards = []; sessions = {}; saveRounds(); saveDiscards(); saveSessions(); renderRounds(); renderStats(); renderSession();
+  flash("本機回合、捨棄與時段記錄已清除。", 4000);
+}
+
+/* ============================================================
+   本週報表
+   ============================================================ */
+const WD_ZH = ["週一","週二","週三","週四","週五","週六","週日"];
+
+function showWeekReport() {
+  const days = weekDays();
+  const goal = Number(S.weekGoal) > 0 ? Number(S.weekGoal) : 30;
+  const vals = days.map(d => dailyReps(dayKey(d)));
+  const total = vals.reduce((a, b) => a + b, 0);
+  const todayK = dayKey();
+  const elapsed = days.filter(d => dayKey(d) <= todayK).length || 1;
+  const avg = total / elapsed;
+
+  $("wkTotal").innerHTML = total + "<small>次</small>";
+  $("wkAvg").innerHTML = (Math.round(avg * 10) / 10) + "<small>次</small>";
+
+  const msg = $("weekMsg");
+  const hit = vals.filter(v => v >= goal).length;
+  msg.textContent = "本週（" + (days[0].getMonth()+1) + "/" + days[0].getDate() + "～" +
+    (days[6].getMonth()+1) + "/" + days[6].getDate() + "）共完成 " + total + " 次，" +
+    "達標 " + hit + " 天（每日目標 " + goal + " 次）。";
+  msg.classList.add("good");
+
+  $("weekBox").hidden = false;
+  drawWeekChart(vals, goal, days);
+
+  $("weekDays").innerHTML = days.map((d, i) => {
+    const k = dayKey(d), v = vals[i];
+    const isToday = k === todayK;
+    const pct = goal > 0 ? Math.min(100, Math.round(v / goal * 100)) : 0;
+    return '<div class="dayrow' + (isToday ? " today" : "") + '">' +
+      '<span class="d">' + WD_ZH[i] + " " + (d.getMonth()+1) + "/" + d.getDate() + '</span>' +
+      '<span class="bar"><i style="width:' + pct + '%"></i></span>' +
+      '<span class="n">' + v + '</span></div>';
+  }).join("");
+}
+
+function drawWeekChart(vals, goal, days, cid) {
+  const c = $(cid || "chartWeek");
+  if (!c) return;
+  const dpr = window.devicePixelRatio || 1;
+  const cw = c.clientWidth || 320, chh = c.clientHeight || 190;
+  if (c.width !== Math.round(cw*dpr) || c.height !== Math.round(chh*dpr)) {
+    c.width = Math.round(cw*dpr); c.height = Math.round(chh*dpr);
+  }
+  const g = c.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, cw, chh);
+
+  const padL = 34, padR = 8, padT = 12, padB = 26;
+  const plotW = cw - padL - padR, plotH = chh - padT - padB;
+  const maxV = Math.max(goal, ...vals, 1) * 1.15;
+  const Y = v => padT + (1 - v / maxV) * plotH;
+  const bw = plotW / 7;
+
+  // 網格與 y 軸
+  g.font = "10px system-ui, sans-serif";
+  g.strokeStyle = COL.line; g.lineWidth = 1;
+  g.fillStyle = COL.mute;
+  const ticks = 4;
+  for (let i = 0; i <= ticks; i++) {
+    const v = maxV / ticks * i;
+    const y = Y(v);
+    g.beginPath(); g.moveTo(padL, y); g.lineTo(cw - padR, y); g.stroke();
+    g.fillText(String(Math.round(v)), 4, y + 3);
+  }
+
+  // 目標虛線
+  g.setLineDash([5, 4]); g.strokeStyle = COL.warm; g.lineWidth = 1.4;
+  g.beginPath(); g.moveTo(padL, Y(goal)); g.lineTo(cw - padR, Y(goal)); g.stroke();
+  g.setLineDash([]);
+  g.fillStyle = COL.warm;
+  g.fillText("目標 " + goal, cw - padR - 46, Y(goal) - 4);
+
+  // 長條
+  const todayK = dayKey();
+  for (let i = 0; i < 7; i++) {
+    const v = vals[i];
+    const x = padL + bw * i + bw * 0.18;
+    const w = bw * 0.64;
+    const y = Y(v);
+    const h = Math.max(v > 0 ? 2 : 0, chh - padB - y);
+    const isToday = dayKey(days[i]) === todayK;
+    g.fillStyle = isToday ? COL.accent : (v >= goal ? COL.accent : COL.mute);
+    g.globalAlpha = isToday ? 1 : (v >= goal ? 0.85 : 0.45);
+    if (h > 0) {
+      const r = Math.min(4, w / 2);
+      g.beginPath();
+      g.moveTo(x, chh - padB);
+      g.lineTo(x, y + r);
+      g.quadraticCurveTo(x, y, x + r, y);
+      g.lineTo(x + w - r, y);
+      g.quadraticCurveTo(x + w, y, x + w, y + r);
+      g.lineTo(x + w, chh - padB);
+      g.closePath(); g.fill();
+    }
+    g.globalAlpha = 1;
+    // 數值
+    if (v > 0) {
+      g.fillStyle = COL.ink; g.textAlign = "center";
+      g.fillText(String(v), x + w / 2, y - 4);
+      g.textAlign = "left";
+    }
+    // 星期
+    g.fillStyle = isToday ? COL.accent : COL.mute;
+    g.textAlign = "center";
+    g.fillText(WD_ZH[i], x + w / 2, chh - 8);
+    g.textAlign = "left";
+  }
+}
+
+function exportWeekCsv() {
+  const days = weekDays();
+  const goal = Number(S.weekGoal) > 0 ? Number(S.weekGoal) : 30;
+  const head = "日期,星期,完成次數,每日目標,是否達標";
+  const body = days.map((d, i) => {
+    const v = dailyReps(dayKey(d));
+    return [dayKey(d), WD_ZH[i], v, goal, v >= goal ? "是" : "否"].join(",");
+  }).join("\n");
+  const total = days.reduce((s, d) => s + dailyReps(dayKey(d)), 0);
+  download("week_" + dayKey(days[0]) + "_" + dayKey(days[6]) + ".csv",
+    head + "\n" + body + "\n合計,,," + total + ",,");
+}
+
+function exportDailyCsv() {
+  const keys = Object.keys(daily).sort();
+  if (!keys.length) { flash("尚無每日統計可匯出。", 4000); return; }
+  const head = "日期,完成次數,回合數";
+  const body = keys.map(k => [k, dailyReps(k), (daily[k] && daily[k].rounds) || 0].join(",")).join("\n");
+  download("daily_stats_" + stamp(new Date()) + ".csv", head + "\n" + body);
+}
+
+function clearDaily() {
+  if (!Object.keys(daily).length) { flash("目前沒有每日統計。", 3000); return; }
+  const t = prompt("這會刪除本機所有每日完成統計（回合紀錄不受影響）。若確定，請輸入「清除」：");
+  if (t !== "清除") return;
+  daily = {}; saveDaily(); renderDailyStats();
+  $("weekBox").hidden = true; $("weekMsg").textContent = "";
+  flash("每日統計已清除。", 4000);
+}
+
+function renderVer() {
+  $("verKv").innerHTML =
+    "<div><span>程式版本</span><b>" + APP_VERSION + "</b></div>" +
+    "<div><span>姿態模型庫</span><b>" + MP_VERSION + "</b></div>" +
+    "<div><span>目前模型</span><b>" + (loadedModel || "未載入") + "</b></div>" +
+    "<div><span>執行方式</span><b>" + (delegateUsed || "—") + "</b></div>";
+}
+
+/* ============================================================
+   事件綁定
+   ============================================================ */
+$("btnCam").addEventListener("click", () => { if (running && source === "live") closeCam(); else startCam(); });
+$("btnSwitch").addEventListener("click", async () => {
+  facing = facing === "environment" ? "user" : "environment";
+  await startCam();
+});
+$("btnCal").addEventListener("click", startCal);
+$("btnPractice").addEventListener("click", () => {
+  if (test.active && test.kind === "practice") { endTest("manual"); return; }
+  if (test.active || test.pending || pending) return;
+  unlockAudio();
+  beginTest("practice", source === "file" ? "file" : "live");
+});
+$("btnLock").addEventListener("click", () => { if (L.locked) unlockParams(); else lockParams(); });
+$("btnFormal").addEventListener("click", startFormal);
+$("btnTap").addEventListener("click", tapNow);
+$("btnResume").addEventListener("click", resumeSet);
+$("btnUndo").addEventListener("click", undoTap);
+$("btnStop").addEventListener("click", () => endTest("manual"));
+$("btnSave").addEventListener("click", saveRound);
+$("btnDiscard").addEventListener("click", discardRound);
+$("btnDlFrames").addEventListener("click", exportFrames);
+$("btnDlVideo").addEventListener("click", () => {
+  if (!recBlob) return;
+  const M = (pending && pending.meta) || (test && test.meta) || {};
+  download(safe(M.pid) + "_S" + M.session + "R" + M.round + "_" + stamp(new Date()) + ".webm", recBlob);
+});
+$("exRounds").addEventListener("click", exportRounds);
+$("exEvents").addEventListener("click", exportEvents);
+$("exBackup").addEventListener("click", exportBackup);
+$("exSess").addEventListener("click", exportSessions);
+$("exVer").addEventListener("click", exportVerLog);
+$("btnFeedback").addEventListener("click", () => {
+  const rs = rounds.filter(r => r.participant_id === S.pid && r.session_no === S.session && r.phase !== "pre");
+  if (!rs.length) { flash("本時段尚無已儲存的回合。", 4000); return; }
+  unlockAudio();
+  showSummary({ research:true, reps:rs.reduce((t, r) => t + (Number(r.ai_count) || 0), 0), rounds:rs.length });
+});
+SS.forEach(pr => {
+  const el = $(pr[0]);
+  el.addEventListener(el.tagName === "SELECT" ? "change" : "input", e => {
+    if (!S.pid) { flash("請先填研究代碼。", 3000); return; }
+    const v = e.target.value, numeric = /^ss(Setup|Tries|Fails)$/.test(pr[0]);
+    sess()[pr[1]] = numeric ? (v === "" ? "" : Number(v)) : v;
+    saveSessions(); renderStats();
+  });
+});
+$("imBackup").addEventListener("change", e => importBackup(e.target.files[0]));
+$("btnClear").addEventListener("click", clearAll);
+$("vfile").addEventListener("change", e => loadVideoFile(e.target.files[0]));
+$("btnVStart").addEventListener("click", startFileAnalysis);
+$("btnVPause").addEventListener("click", () => {
+  if (!test.active) return;
+  if (video.paused) video.play(); else video.pause();
+});
+$("vrate").addEventListener("change", () => { video.playbackRate = Number($("vrate").value); });
+$("roundRows").addEventListener("change", e => {
+  const i = e.target.dataset && e.target.dataset.inc;
+  if (i != null) {
+    rounds[Number(i)].include_in_analysis = e.target.checked;
+    saveRounds(); renderStats();
+  }
+});
+document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+
+// 鍵盤快速鍵：空白＝人工計次、Esc＝停止
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && $("sumFx").classList.contains("show")) { closeSummary(); return; }
+  if (e.key === "Escape" && $("goalFx").classList.contains("show")) { closeGoal(); return; }
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.code === "Space" && test.active && test.kind === "formal") { e.preventDefault(); tapNow(); }
+  else if (e.key === "Escape" && test.active) { e.preventDefault(); endTest("manual"); }
+});
+
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState === "visible" && stream && navigator.wakeLock && !wakeLock) {
+    try { wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+  }
+});
+window.addEventListener("beforeunload", e => {
+  if (pending || test.active) { e.preventDefault(); e.returnValue = ""; }
+});
+const mq = window.matchMedia("(prefers-color-scheme: dark)");
+if (mq.addEventListener) mq.addEventListener("change", () => { readColors(); drawLive(lastTl); });
+window.addEventListener("resize", () => drawLive(lastTl));
+
+/* ============================================================
+   初始化
+   ============================================================ */
+if (window.speechSynthesis) {
+  const onV = () => { zhVoice = null; twVoice = null; syncCheerUI(); };
+  if (speechSynthesis.addEventListener) speechSynthesis.addEventListener("voiceschanged", onV);
+  else speechSynthesis.onvoiceschanged = onV;
+}
+readColors();
+loadDaily();
+loadCheerMeta();
+syncFields();
+syncParams();
+renderChecks();
+bindFields();
+renderVer();
+renderRounds();
+renderStats();
+renderDailyStats();
+restoreCheerAudio();
+showAngle(null);
+showVis([0,0,0]);
+renderPhase();
+refresh();
+drawChart($("chartLive"), [], [], { t0:0, t1:20, flex:P.flex, ext:P.ext });
+})();
+</script>
+</body>
+</html>
